@@ -25,6 +25,8 @@ import java.util.Map;
 public class DataInitializer implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);
+    private static final String DEFAULT_SEED_PASSWORD = "Password@123";
+    private static final String LEGACY_V2_BROKEN_HASH = "$2a$12$vT8WpQ63rP59Z5x9t6u82uT60xV6aYm9oZqBw8X7v9kY2cO5mD6S6";
 
     private final RiskZoneRepository zoneRepository;
     private final UserRepository userRepository;
@@ -102,56 +104,7 @@ public class DataInitializer implements CommandLineRunner {
 
             zoneRepository.saveAll(List.of(ndma, mum, del, blr, chn, bbs, kol));
 
-            // 2. Role-Based Operator Accounts
-            String encodedPassword = passwordEncoder.encode("Password@123");
-
-            UserEntity admin = new UserEntity();
-            admin.setId("usr-admin-01");
-            admin.setUsername("admin");
-            admin.setEmail("admin@ndma.gov.in");
-            admin.setPasswordHash(encodedPassword);
-            admin.setFullName("NDMA Administrator");
-            admin.setRole(UserRole.ADMIN);
-            admin.setZoneId("zone-ndma-in");
-            admin.setOrganization("National Disaster Management Authority");
-            admin.setIsActive(true);
-
-            UserEntity dispMum = new UserEntity();
-            dispMum.setId("usr-disp-mum");
-            dispMum.setUsername("dispatcher_mum");
-            dispMum.setEmail("ops.mumbai@ndma.gov.in");
-            dispMum.setPasswordHash(encodedPassword);
-            dispMum.setFullName("Mumbai EOC Dispatcher");
-            dispMum.setRole(UserRole.DISPATCHER);
-            dispMum.setZoneId("zone-mh-mum");
-            dispMum.setOrganization("BMC Emergency Operations Center");
-            dispMum.setIsActive(true);
-
-            UserEntity dispDel = new UserEntity();
-            dispDel.setId("usr-disp-del");
-            dispDel.setUsername("dispatcher_del");
-            dispDel.setEmail("ops.delhi@ndma.gov.in");
-            dispDel.setPasswordHash(encodedPassword);
-            dispDel.setFullName("Delhi EOC Dispatcher");
-            dispDel.setRole(UserRole.DISPATCHER);
-            dispDel.setZoneId("zone-dl-ncr");
-            dispDel.setOrganization("Delhi Disaster Management Cell");
-            dispDel.setIsActive(true);
-
-            UserEntity respNdrf = new UserEntity();
-            respNdrf.setId("usr-resp-ndrf");
-            respNdrf.setUsername("responder_ndrf");
-            respNdrf.setEmail("5bn.ndrf@gov.in");
-            respNdrf.setPasswordHash(encodedPassword);
-            respNdrf.setFullName("NDRF Field Responder");
-            respNdrf.setRole(UserRole.FIELD_RESPONDER);
-            respNdrf.setZoneId("zone-mh-mum");
-            respNdrf.setOrganization("5th Battalion NDRF");
-            respNdrf.setIsActive(true);
-
-            userRepository.saveAll(List.of(admin, dispMum, dispDel, respNdrf));
-
-            // 3. Standby Response Fleet Units
+            // 2. Standby Response Fleet Units
             ResponseTeamEntity team1 = new ResponseTeamEntity();
             team1.setId("team-ndrf-5bn");
             team1.setCallSign("5TH BN NDRF (QRT-ALPHA)");
@@ -228,21 +181,17 @@ public class DataInitializer implements CommandLineRunner {
             log.info("Reference zones, accounts, and fleet units initialized (0 mock incidents/alerts).");
         }
 
-        // Ensure default Citizen test account exists
-        if (userRepository.findByUsername("citizen").isEmpty()) {
-            UserEntity citizen = new UserEntity();
-            citizen.setId("usr-citizen-01");
-            citizen.setUsername("citizen");
-            citizen.setEmail("citizen@aegisops.in");
-            citizen.setPasswordHash(passwordEncoder.encode("Password@123"));
-            citizen.setFullName("Citizen Test Account");
-            citizen.setRole(UserRole.PUBLIC);
-            citizen.setZoneId("zone-mh-mum");
-            citizen.setPhoneNumber("+91-98000-12345");
-            citizen.setOrganization("Public Citizen");
-            citizen.setIsActive(true);
-            userRepository.save(citizen);
-        }
+        // Ensure default role-based command & citizen accounts exist and repair legacy broken V2 hashes
+        ensureSeededUser("usr-admin-01", "admin", "admin@ndma.gov.in", "NDMA Administrator",
+                UserRole.ADMIN, "zone-ndma-in", null, "National Disaster Management Authority");
+        ensureSeededUser("usr-disp-mum", "dispatcher_mum", "ops.mumbai@ndma.gov.in", "Mumbai EOC Dispatcher",
+                UserRole.DISPATCHER, "zone-mh-mum", null, "BMC Emergency Operations Center");
+        ensureSeededUser("usr-disp-del", "dispatcher_del", "ops.delhi@ndma.gov.in", "Delhi EOC Dispatcher",
+                UserRole.DISPATCHER, "zone-dl-ncr", null, "Delhi Disaster Management Cell");
+        ensureSeededUser("usr-resp-ndrf", "responder_ndrf", "5bn.ndrf@gov.in", "NDRF Field Responder",
+                UserRole.FIELD_RESPONDER, "zone-mh-mum", null, "5th Battalion NDRF");
+        ensureSeededUser("usr-citizen-01", "citizen", "citizen@aegisops.in", "Citizen Test Account",
+                UserRole.PUBLIC, "zone-mh-mum", "+91-98000-12345", "Public Citizen");
 
         // Sync live external disaster feeds (USGS, NASA EONET, GDACS, NDMA Sachet)
         try {
@@ -251,5 +200,41 @@ public class DataInitializer implements CommandLineRunner {
         } catch (Exception ex) {
             log.warn("Initial external feed sync deferred (APIs unreachable at startup): {}", ex.getMessage());
         }
+    }
+
+    private void ensureSeededUser(
+            String id,
+            String username,
+            String email,
+            String fullName,
+            UserRole role,
+            String zoneId,
+            String phoneNumber,
+            String organization) {
+        var existingOpt = userRepository.findByUsername(username);
+        if (existingOpt.isPresent()) {
+            UserEntity existing = existingOpt.get();
+            if (LEGACY_V2_BROKEN_HASH.equals(existing.getPasswordHash())) {
+                existing.setPasswordHash(passwordEncoder.encode(DEFAULT_SEED_PASSWORD));
+                userRepository.save(existing);
+                log.info("Repaired legacy placeholder password hash for seeded account '{}'.", username);
+            }
+            return;
+        }
+
+        UserEntity user = new UserEntity();
+        user.setId(id);
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setPasswordHash(passwordEncoder.encode(DEFAULT_SEED_PASSWORD));
+        user.setFullName(fullName);
+        user.setRole(role);
+        user.setZoneId(zoneId);
+        if (phoneNumber != null) {
+            user.setPhoneNumber(phoneNumber);
+        }
+        user.setOrganization(organization);
+        user.setIsActive(true);
+        userRepository.save(user);
     }
 }
