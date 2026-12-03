@@ -1,0 +1,103 @@
+# Dependencies (Node / Frontend)
+node_modules/
+**/node_modules/
+.pnp
+.pnp.*
+
+# Build & Bundler Outputs
+dist/
+build/
+**/dist/
+**/build/
+.vite/
+**/.vite/
+*.tsbuildinfo
+
+# Java, Maven & Spring Boot
+target/
+**/target/
+*.class
+*.jar
+*.war
+*.nar
+*.ear
+.mvn/wrapper/maven-wrapper.jar
+hs_err_pid*
+replay_pid*
+.factorypath
+.classpath
+.project
+.settings/
+*.iml
+*.iws
+*.ipr
+
+# Database Persistence (H2 / SQLite)
+data/
+backend/data/
+*.mv.db
+*.trace.db
+*.h2.db
+*.lock.db
+*.temp.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# Environment & Secret Files (Never commit real secrets)
+.env
+.env.*
+*.env
+backend/.env
+frontend/.env
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+
+# Local TLS Certificates & Keystores
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.key
+*.pem
+certs/*.crt
+frontend/certs/*.crt
+
+# Testing, Coverage & Reports
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+blob-report/
+surefire-reports/
+failsafe-reports/
+
+# Logs, Caches & Temp Files
+logs/
+*.log
+*.log.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.cache/
+tmp/
+*.tmp
+*.bak
+
+# OS, IDE & Agent Scratch Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.gemini/
+.agents/
+scratch/
