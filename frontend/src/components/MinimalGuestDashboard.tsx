@@ -191,7 +191,7 @@ export const MinimalGuestDashboard: React.FC<MinimalGuestDashboardProps> = ({
         </div>
 
         {/* Emergency Helplines + Detailed Report Tracker */}
-        <div className="grid-responsive-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1.15fr', gap: 12, alignItems: 'start' }}>
+        <div className="grid-responsive-2" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.15fr)', gap: 12, alignItems: 'start' }}>
           <div className="card" style={{ padding: 14, borderTop: '2px solid var(--tiranga-green)' }}>
             <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-primary)', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
               <Phone size={13} color="var(--tiranga-green)" /> Official India Emergency Helplines
@@ -231,7 +231,7 @@ export const MinimalGuestDashboard: React.FC<MinimalGuestDashboardProps> = ({
         </div>
 
         {/* Live India Weather + Air Quality + PIN Lookup */}
-        <div className="grid-responsive-2" style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: 12, alignItems: 'start' }}>
+        <div className="grid-responsive-2" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)', gap: 12, alignItems: 'start' }}>
           <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>

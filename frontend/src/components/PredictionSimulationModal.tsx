@@ -374,7 +374,7 @@ export const PredictionSimulationModal: React.FC<PredictionSimulationModalProps>
             </div>
           ) : activeTab === 'presets' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))', gap: 10 }}>
                 {PRESETS.map((preset) => (
                   <div
                     key={preset.id}

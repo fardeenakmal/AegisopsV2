@@ -137,7 +137,7 @@ export const StateNationalRollup: React.FC = () => {
             No active mutual aid requests.
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: 10 }}>
             {nationalData.crossJurisdictionRequests.map((req: any) => {
               const isPending = req.status === 'PENDING_APPROVAL';
               const isApproved = req.status === 'APPROVED' || req.status === 'DISPATCHED';

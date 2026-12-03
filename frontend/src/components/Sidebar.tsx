@@ -124,25 +124,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isAdmin = activeRole === 'ADMIN';
   const isStaff = isAdmin || activeRole === 'DISPATCHER' || activeRole === 'FIELD_RESPONDER';
 
-  const navItems = isAdmin
-    ? ([
-        { id: 'admin', label: 'Admin Console', icon: <ShieldCheck size={16} />, badge: null },
-        { id: 'dashboard', label: 'War Room', icon: <Activity size={16} />, badge: criticalCount > 0 ? criticalCount : null },
-        { id: 'hospital', label: 'Hospitals', icon: <Building2 size={16} />, badge: null },
-        { id: 'responder', label: 'Fleet Units', icon: <Radio size={16} />, badge: null },
-        { id: 'command', label: 'National HQ', icon: <Globe size={16} />, badge: null }
-      ] as const)
+  const navItems: ReadonlyArray<{ id: 'admin' | 'dashboard' | 'hospital' | 'responder' | 'command'; label: string; mobileLabel?: string; icon: React.ReactNode; badge: number | null }> = isAdmin
+    ? [
+        { id: 'admin', label: 'Admin Console', mobileLabel: 'Admin', icon: <ShieldCheck size={16} />, badge: null },
+        { id: 'dashboard', label: 'War Room', mobileLabel: 'War Room', icon: <Activity size={16} />, badge: criticalCount > 0 ? criticalCount : null },
+        { id: 'hospital', label: 'Hospitals', mobileLabel: 'Hospitals', icon: <Building2 size={16} />, badge: null },
+        { id: 'responder', label: 'Fleet Units', mobileLabel: 'Fleet', icon: <Radio size={16} />, badge: null },
+        { id: 'command', label: 'National HQ', mobileLabel: 'HQ', icon: <Globe size={16} />, badge: null }
+      ]
     : isStaff
-    ? ([
+    ? [
         { id: 'dashboard', label: 'War Room', icon: <Activity size={16} />, badge: criticalCount > 0 ? criticalCount : null },
         { id: 'hospital', label: 'Hospitals', icon: <Building2 size={16} />, badge: null },
-        { id: 'responder', label: 'Fleet Units', icon: <Radio size={16} />, badge: null },
-        { id: 'command', label: 'National HQ', icon: <Globe size={16} />, badge: null }
-      ] as const)
-    : ([
+        { id: 'responder', label: 'Fleet Units', mobileLabel: 'Fleet', icon: <Radio size={16} />, badge: null },
+        { id: 'command', label: 'National HQ', mobileLabel: 'HQ', icon: <Globe size={16} />, badge: null }
+      ]
+    : [
         { id: 'dashboard', label: 'War Room', icon: <Activity size={16} />, badge: criticalCount > 0 ? criticalCount : null },
         { id: 'hospital', label: 'Hospitals', icon: <Building2 size={16} />, badge: null }
-      ] as const);
+      ];
 
   const toolItems = isStaff
     ? [
@@ -720,7 +720,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
             >
               {item.icon}
-              <span>{item.label}</span>
+              <span>{item.mobileLabel || item.label}</span>
               {item.badge && (
                 <span
                   style={{

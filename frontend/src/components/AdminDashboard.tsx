@@ -401,10 +401,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Admin Command Header */}
       <div className="card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <ShieldCheck size={19} color="var(--tiranga-saffron)" />
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 240px' }}>
+          <ShieldCheck size={19} color="var(--tiranga-saffron)" style={{ flexShrink: 0 }} />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <h2 style={{ fontSize: 14.5, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
                 Admin Command &amp; Verification Center
               </h2>
@@ -416,12 +416,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', maxWidth: '100%' }}>
           <select
             value={selectedAlarm}
             onChange={(e) => setSelectedAlarm(e.target.value as EmergencySoundProfile)}
             className="form-select"
-            style={{ fontSize: 11, height: 30, padding: '2px 8px', width: 175 }}
+            style={{ fontSize: 11, height: 30, padding: '2px 8px', flex: '1 1 155px', minWidth: 0, maxWidth: '100%' }}
             aria-label="Admin emergency alarm selector"
           >
             {SOUND_PROFILES.map((s) => (
@@ -488,7 +488,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </div>
 
       {/* Admin Workspace Tabs */}
-      <div className="segmented-control touch-scroll-x" style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
+      <div className="segmented-control touch-scroll-x" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: '100%' }}>
         {[
           { id: 'queue', label: 'Report Verification', icon: <ShieldAlert size={13} /> },
           { id: 'forensics', label: 'AI Photo Forensics Lab', icon: <ScanSearch size={13} /> },
@@ -500,7 +500,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
             className={`segmented-btn ${activeTab === tab.id ? 'active' : ''}`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, flexShrink: 0 }}
           >
             {tab.icon}
             <span>{tab.label}</span>
@@ -510,9 +510,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* TAB 1: Incident Verification & Media Review */}
       {activeTab === 'queue' && (
-        <div className="grid-responsive-2" style={{ display: 'grid', gridTemplateColumns: '0.95fr 1.35fr', gap: 10, alignItems: 'start' }}>
+        <div className="grid-responsive-2" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 0.95fr) minmax(0, 1.35fr)', gap: 10, alignItems: 'start', width: '100%' }}>
           {/* Left Queue */}
-          <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
             <div style={{ position: 'relative' }}>
               <Search size={13} style={{ position: 'absolute', left: 9, top: 9, color: 'var(--text-muted)' }} />
               <input
@@ -525,7 +525,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               />
             </div>
 
-            <div className="touch-scroll-x" style={{ display: 'flex', gap: 4, paddingBottom: 2 }}>
+            <div className="touch-scroll-x" style={{ display: 'flex', gap: 4, paddingBottom: 2, width: '100%' }}>
               {[
                 { key: 'ACTIVE', label: 'Active Queue' },
                 { key: 'PENDING_REVIEW', label: 'Pending Review' },
@@ -1039,10 +1039,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {activeTab === 'fleet' && (
         <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <h3 style={{ fontSize: 14, fontWeight: 700, margin: 0 }}>Fleet &amp; Unit Readiness Control ({resources.length})</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(250px, 100%), 1fr))', gap: 10 }}>
             {resources.map((res) => (
               <div key={res.id} className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 12.5, fontWeight: 700 }}>{res.callSign}</span>
                   <span className={`badge ${res.status === 'AVAILABLE' ? 'badge-success' : 'badge-warning'}`} style={{ fontSize: 9.5 }}>
                     {res.status}
@@ -1051,14 +1051,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                   {res.type} • Zone: {res.zoneId} • Radio: {res.contactRadio || 'N/A'}
                 </div>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {['AVAILABLE', 'DISPATCHED', 'MAINTENANCE'].map((st) => (
                     <button
                       key={st}
                       onClick={() => handleTeamStatus(res.id, st)}
                       disabled={res.status === st}
                       className={`btn ${res.status === st ? 'btn-primary' : 'btn-secondary'}`}
-                      style={{ flex: 1, fontSize: 10, padding: '4px 6px' }}
+                      style={{ flex: '1 1 85px', fontSize: 10, padding: '4px 6px' }}
                     >
                       {st}
                     </button>

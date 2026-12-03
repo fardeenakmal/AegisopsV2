@@ -156,7 +156,7 @@ export const HospitalTriagePanel: React.FC<HospitalTriagePanelProps> = ({
       </div>
 
       {/* Main Grid */}
-      <div className="grid-responsive-2" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 10 }}>
+      <div className="grid-responsive-2" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr)', gap: 10 }}>
         {/* Left: Capacity Gauges */}
         <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
