@@ -384,7 +384,7 @@ public class RiskZoneService {
         DataFeedResult<List<SeismicEvent>> seismicResult = seismicAdapter.fetchRecentEarthquakes(regionConfig.getBounds());
         int quakesIngested = 0;
         for (SeismicEvent eq : seismicResult.data()) {
-            String alertId = "alt-usgs-" + eq.id();
+            String alertId = safeTruncate("alt-usgs-" + eq.id(), 64);
             if (alertRepository.findById(alertId).isEmpty()) {
                 double rawScore = Math.min(99.0, 45.0 + eq.magnitude() * 7.5 - Math.min(15.0, eq.depthKm() * 0.15));
                 SeverityLevel sev = rawScore >= 80 ? SeverityLevel.CRITICAL : (rawScore >= 60 ? SeverityLevel.HIGH : SeverityLevel.MEDIUM);
@@ -400,7 +400,7 @@ public class RiskZoneService {
                         eq.magnitude(), eq.depthKm(), eq.place(), eq.tsunamiFlag() ? "ACTIVE" : "NONE"));
                 alert.setSourceFeed(FeedSource.USGS_SEISMIC);
                 alert.setIsLive(seismicResult.isLive());
-                alert.setDataDisclaimer(seismicResult.disclaimer());
+                alert.setDataDisclaimer(safeTruncate(seismicResult.disclaimer(), 950));
                 alert.setValidFrom(Instant.now());
                 alert.setValidTo(Instant.now().plus(24, ChronoUnit.HOURS));
                 alert.setIsActive(true);
@@ -415,7 +415,7 @@ public class RiskZoneService {
         DataFeedResult<List<NaturalEvent>> eonetResult = nasaEonetAdapter.fetchOpenEvents();
         int eonetIngested = 0;
         for (NaturalEvent ev : eonetResult.data()) {
-            String alertId = "alt-eonet-" + ev.id();
+            String alertId = safeTruncate("alt-eonet-" + ev.id(), 64);
             if (alertRepository.findById(alertId).isEmpty()) {
                 RiskType riskType = switch (ev.category().toLowerCase()) {
                     case "wildfires" -> RiskType.FIRE;
@@ -456,7 +456,7 @@ public class RiskZoneService {
         DataFeedResult<List<GdacsAlert>> gdacsResult = gdacsAdapter.fetchActiveAlerts();
         int gdacsIngested = 0;
         for (GdacsAlert gd : gdacsResult.data()) {
-            String alertId = "alt-gdacs-" + gd.id();
+            String alertId = safeTruncate("alt-gdacs-" + gd.id(), 64);
             if (alertRepository.findById(alertId).isEmpty()) {
                 SeverityLevel sev = "Red".equalsIgnoreCase(gd.alertLevel()) ? SeverityLevel.CRITICAL
                         : ("Orange".equalsIgnoreCase(gd.alertLevel()) ? SeverityLevel.HIGH : SeverityLevel.MEDIUM);
@@ -506,7 +506,7 @@ public class RiskZoneService {
                 alert.setSummary(item.description() != null ? item.description() : "NDMA Public Hazard Bulletin.");
                 alert.setSourceFeed(FeedSource.NDMA_SACHET);
                 alert.setIsLive(ndmaResult.isLive());
-                alert.setDataDisclaimer(ndmaResult.disclaimer());
+                alert.setDataDisclaimer(safeTruncate(ndmaResult.disclaimer(), 950));
                 alert.setValidFrom(Instant.now());
                 alert.setValidTo(Instant.now().plus(12, ChronoUnit.HOURS));
                 alert.setIsActive(true);

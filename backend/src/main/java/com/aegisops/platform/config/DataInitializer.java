@@ -15,7 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -33,23 +33,37 @@ public class DataInitializer implements CommandLineRunner {
     private final ResponseTeamRepository teamRepository;
     private final PasswordEncoder passwordEncoder;
     private final RiskZoneService riskZoneService;
+    private final TransactionTemplate transactionTemplate;
 
     public DataInitializer(
             RiskZoneRepository zoneRepository,
             UserRepository userRepository,
             ResponseTeamRepository teamRepository,
             PasswordEncoder passwordEncoder,
-            RiskZoneService riskZoneService) {
+            RiskZoneService riskZoneService,
+            TransactionTemplate transactionTemplate) {
         this.zoneRepository = zoneRepository;
         this.userRepository = userRepository;
         this.teamRepository = teamRepository;
         this.passwordEncoder = passwordEncoder;
         this.riskZoneService = riskZoneService;
+        this.transactionTemplate = transactionTemplate;
     }
 
     @Override
-    @Transactional
     public void run(String... args) {
+        transactionTemplate.executeWithoutResult(status -> seedReferenceDataAndAccounts());
+
+        // Sync live external disaster feeds in an isolated transaction so feed errors cannot roll back startup
+        try {
+            Map<String, Object> syncStats = riskZoneService.syncExternalFeeds();
+            log.info("Initial live external feed synchronization complete: {}", syncStats);
+        } catch (Exception ex) {
+            log.warn("Initial external feed sync deferred (APIs unreachable at startup): {}", ex.getMessage());
+        }
+    }
+
+    private void seedReferenceDataAndAccounts() {
         if (zoneRepository.count() == 0) {
             log.info("Initializing Indian administrative sectors, command accounts, and standby fleet units...");
 
@@ -192,14 +206,6 @@ public class DataInitializer implements CommandLineRunner {
                 UserRole.FIELD_RESPONDER, "zone-mh-mum", null, "5th Battalion NDRF");
         ensureSeededUser("usr-citizen-01", "citizen", "citizen@aegisops.in", "Citizen Test Account",
                 UserRole.PUBLIC, "zone-mh-mum", "+91-98000-12345", "Public Citizen");
-
-        // Sync live external disaster feeds (USGS, NASA EONET, GDACS, NDMA Sachet)
-        try {
-            Map<String, Object> syncStats = riskZoneService.syncExternalFeeds();
-            log.info("Initial live external feed synchronization complete: {}", syncStats);
-        } catch (Exception ex) {
-            log.warn("Initial external feed sync deferred (APIs unreachable at startup): {}", ex.getMessage());
-        }
     }
 
     private void ensureSeededUser(
