@@ -141,8 +141,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ] as const)
     : ([
         { id: 'dashboard', label: 'War Room', icon: <Activity size={16} />, badge: criticalCount > 0 ? criticalCount : null },
-        { id: 'hospital', label: 'Hospitals', icon: <Building2 size={16} />, badge: null },
-        { id: 'command', label: 'National HQ', icon: <Globe size={16} />, badge: null }
+        { id: 'hospital', label: 'Hospitals', icon: <Building2 size={16} />, badge: null }
       ] as const);
 
   const toolItems = isStaff
@@ -154,8 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { icon: <FileText size={15} />, label: 'Audit Logs', action: onOpenAuditModal }
       ]
     : [
-        { icon: <Radio size={15} />, label: 'Live Feeds', action: onOpenFeedsModal },
-        { icon: <Activity size={15} />, label: 'System Health', action: onOpenMetricsModal }
+        { icon: <Radio size={15} />, label: 'Live Feeds', action: onOpenFeedsModal }
       ];
 
   const currentZoneLabel = ZONES.find((z) => z.value === activeZone)?.label || 'All India';
@@ -401,20 +399,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <button
-                onClick={() => handleAction(onOpenReportModal)}
-                title={isCollapsed ? 'Report Incident' : undefined}
-                className="btn btn-saffron"
-                style={{
-                  width: '100%',
-                  justifyContent: isCollapsed ? 'center' : 'flex-start',
-                  padding: isCollapsed ? '7px 0' : '7px 10px',
-                  fontSize: 12
-                }}
-              >
-                <Plus size={15} />
-                {!isCollapsed && <span>Report Incident</span>}
-              </button>
+              {!isAdmin && (
+                <button
+                  onClick={() => handleAction(onOpenReportModal)}
+                  title={isCollapsed ? 'Report Incident' : undefined}
+                  className="btn btn-saffron"
+                  style={{
+                    width: '100%',
+                    justifyContent: isCollapsed ? 'center' : 'flex-start',
+                    padding: isCollapsed ? '7px 0' : '7px 10px',
+                    fontSize: 12
+                  }}
+                >
+                  <Plus size={15} />
+                  {!isCollapsed && <span>Report Incident</span>}
+                </button>
+              )}
 
               <button
                 onClick={() => handleAction(onOpenTrackModal)}
@@ -632,14 +632,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {criticalCount}
             </span>
           )}
-          <button
-            onClick={onOpenReportModal}
-            className="btn btn-saffron"
-            style={{ padding: '5px 10px', fontSize: 11.5, minHeight: 32 }}
-          >
-            <Plus size={13} />
-            <span>Report</span>
-          </button>
+          {!isAdmin && (
+            <button
+              onClick={onOpenReportModal}
+              className="btn btn-saffron"
+              style={{ padding: '5px 10px', fontSize: 11.5, minHeight: 32 }}
+            >
+              <Plus size={13} />
+              <span>Report</span>
+            </button>
+          )}
         </div>
       </header>
 

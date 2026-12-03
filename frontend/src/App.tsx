@@ -77,8 +77,10 @@ export const App: React.FC = () => {
   const [activeView, setActiveView] = useState<'admin' | 'dashboard' | 'responder' | 'hospital' | 'command'>(() => {
     try {
       const hash = window.location.hash.replace('#', '');
+      const isStaff = activeRole === 'ADMIN' || activeRole === 'DISPATCHER' || activeRole === 'FIELD_RESPONDER';
       if (['admin', 'dashboard', 'responder', 'hospital', 'command'].includes(hash)) {
         if (hash === 'admin' && activeRole !== 'ADMIN') return 'dashboard';
+        if ((hash === 'command' || hash === 'responder') && !isStaff) return 'dashboard';
         return hash as any;
       }
     } catch {}
@@ -94,8 +96,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     const handleHash = () => {
       const hash = window.location.hash.replace('#', '');
+      const isStaff = activeRole === 'ADMIN' || activeRole === 'DISPATCHER' || activeRole === 'FIELD_RESPONDER';
       if (['admin', 'dashboard', 'responder', 'hospital', 'command'].includes(hash)) {
         if (hash === 'admin' && activeRole !== 'ADMIN') {
+          setActiveView('dashboard');
+        } else if ((hash === 'command' || hash === 'responder') && !isStaff) {
           setActiveView('dashboard');
         } else {
           setActiveView(hash as any);
@@ -692,7 +697,7 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeView === 'responder' && (
+          {activeView === 'responder' && isStaffUser && (
             <ResponderView resources={resources} incidents={incidents} onStatusUpdated={loadAllData} />
           )}
 
@@ -700,7 +705,7 @@ export const App: React.FC = () => {
             <HospitalTriagePanel hospitals={hospitals} onCapacityUpdated={loadAllData} />
           )}
 
-          {activeView === 'command' && <StateNationalRollup />}
+          {activeView === 'command' && isStaffUser && <StateNationalRollup />}
         </main>
 
         {/* Modals & Drawers */}
@@ -716,7 +721,7 @@ export const App: React.FC = () => {
           />
         )}
 
-        {showReportModal && (
+        {showReportModal && activeRole !== 'ADMIN' && (
           <CitizenReportingModal
             currentUser={currentUser}
             onClose={() => setShowReportModal(false)}
@@ -728,18 +733,18 @@ export const App: React.FC = () => {
 
         {showTrackModal && <TrackReportModal onClose={() => setShowTrackModal(false)} />}
 
-        {showSimulationModal && (
+        {showSimulationModal && isStaffUser && (
           <PredictionSimulationModal
             onClose={() => setShowSimulationModal(false)}
             onSimulationCompleted={loadAllData}
           />
         )}
 
-        {showBroadcastModal && <BroadcastModal onClose={() => setShowBroadcastModal(false)} />}
+        {showBroadcastModal && isStaffUser && <BroadcastModal onClose={() => setShowBroadcastModal(false)} />}
 
-        {showAuditModal && <AuditLogModal onClose={() => setShowAuditModal(false)} />}
+        {showAuditModal && isStaffUser && <AuditLogModal onClose={() => setShowAuditModal(false)} />}
 
-        {showMetricsModal && <MetricsHealthModal onClose={() => setShowMetricsModal(false)} />}
+        {showMetricsModal && isStaffUser && <MetricsHealthModal onClose={() => setShowMetricsModal(false)} />}
 
         {showFeedsModal && (
           <LiveDisasterFeedsModal onClose={() => setShowFeedsModal(false)} activeZone={activeZone} />
