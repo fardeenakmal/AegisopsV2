@@ -11,7 +11,11 @@ import {
   Loader2,
   ShieldCheck,
   Sun,
-  Moon
+  Moon,
+  Radio,
+  MapPin,
+  Camera,
+  PhoneCall
 } from 'lucide-react';
 import { loginUser, registerCitizen } from '../services/api';
 
@@ -94,21 +98,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'var(--bg-app)',
-        color: 'var(--text-primary)'
-      }}
-    >
+    <div className="login-page-shell">
       <div className="india-tricolor-strip" />
 
       {/* Top Header */}
       <header
         style={{
-          padding: '12px 24px',
+          padding: '12px 28px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -140,17 +136,175 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </button>
       </header>
 
-      {/* Main Centered Auth Card */}
-      <main
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '24px 16px'
-        }}
-      >
-        <div style={{ width: '100%', maxWidth: 460, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* Main Full-Page Desktop Split / Mobile Centered Card */}
+      <main className="login-main-area">
+        <div className="login-split-container">
+          {/* Desktop Only: Minimal Big Branding & Curved Civic Crest */}
+          <section className="login-project-panel" aria-label="AegisOps Bharat overview">
+            {/* Subtle decorative Indian tricolor curve */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 600 180"
+              preserveAspectRatio="none"
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100%',
+                height: 150,
+                pointerEvents: 'none',
+                opacity: 0.16
+              }}
+            >
+              <path d="M0,120 C160,40 420,170 600,70 L600,180 L0,180 Z" fill="#138808" />
+              <path d="M0,145 C190,85 410,175 600,105 L600,180 L0,180 Z" fill="#ff9933" opacity="0.7" />
+            </svg>
+
+            <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 28, paddingTop: 6 }}>
+              {/* Top Minimal Location Tag */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: '0.14em',
+                    color: 'var(--tiranga-saffron)',
+                    textTransform: 'uppercase'
+                  }}
+                >
+                  Republic of India • Emergency Grid
+                </span>
+                <span className="font-mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  NDMA • SDMA • 112
+                </span>
+              </div>
+
+              {/* Curved Arch Text + Big Emblem + Big Branding */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+                <div style={{ position: 'relative', width: 148, height: 148, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg viewBox="0 0 180 180" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} aria-hidden="true">
+                    <defs>
+                      <path id="aegisTopArc" d="M 22,92 A 68,68 0 1,1 158,92" />
+                      <path id="aegisBottomArc" d="M 19,94 A 71,71 0 0,0 161,94" />
+                    </defs>
+                    <circle cx="90" cy="90" r="82" fill="none" stroke="rgba(255, 153, 51, 0.28)" strokeWidth="1.2" />
+                    <circle cx="90" cy="90" r="54" fill="none" stroke="rgba(19, 136, 8, 0.32)" strokeWidth="1.2" />
+                    <text fill="#ff9933" fontSize="10.2" fontWeight="700" letterSpacing="2.2" fontFamily="Inter, sans-serif">
+                      <textPath href="#aegisTopArc" startOffset="50%" textAnchor="middle">
+                        BHARAT COMMAND
+                      </textPath>
+                    </text>
+                    <text fill="#22c55e" fontSize="9.5" fontWeight="600" letterSpacing="2" fontFamily="Inter, sans-serif">
+                      <textPath href="#aegisBottomArc" startOffset="50%" textAnchor="middle">
+                        RAPID RESPONSE
+                      </textPath>
+                    </text>
+                  </svg>
+                  <img
+                    src="/aegisops-logo.jpg"
+                    alt="AegisOps Bharat Emblem"
+                    style={{
+                      width: 82,
+                      height: 82,
+                      borderRadius: '50%',
+                      objectFit: 'cover',
+                      border: '2px solid var(--border-medium)',
+                      boxShadow: '0 6px 20px rgba(0,0,0,0.28)',
+                      position: 'relative',
+                      zIndex: 1
+                    }}
+                  />
+                </div>
+
+                <div style={{ minWidth: 0 }}>
+                  <h1
+                    style={{
+                      fontSize: 40,
+                      fontWeight: 800,
+                      lineHeight: 1.04,
+                      letterSpacing: '-0.035em',
+                      margin: 0,
+                      color: 'var(--text-primary)'
+                    }}
+                  >
+                    AegisOps{' '}
+                    <span
+                      style={{
+                        background: 'linear-gradient(90deg, #ff9933 0%, var(--text-primary) 52%, #22c55e 100%)',
+                        WebkitBackgroundClip: 'text',
+                        WebkitTextFillColor: 'transparent'
+                      }}
+                    >
+                      Bharat
+                    </span>
+                  </h1>
+                  <div
+                    style={{
+                      width: 96,
+                      height: 3,
+                      borderRadius: 2,
+                      marginTop: 12,
+                      background: 'linear-gradient(90deg, #ff9933 0%, #ffffff 50%, #138808 100%)'
+                    }}
+                  />
+                  <p style={{ fontSize: 15, lineHeight: 1.55, color: 'var(--text-secondary)', margin: '14px 0 0', maxWidth: 420 }}>
+                    Citizen emergency reporting, real-time disaster intelligence &amp; verified response coordination.
+                  </p>
+                </div>
+              </div>
+
+              {/* Minimal 3-Point Capability Row (Concise, Scannable) */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
+                <div className="card" style={{ padding: '14px 14px', borderTop: '2px solid var(--tiranga-saffron)' }}>
+                  <MapPin size={16} color="var(--tiranga-saffron)" style={{ marginBottom: 8 }} />
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Instant Intake</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>GPS, photo &amp; video</div>
+                </div>
+
+                <div className="card" style={{ padding: '14px 14px', borderTop: '2px solid var(--accent-cyan)' }}>
+                  <Radio size={16} color="var(--accent-cyan)" style={{ marginBottom: 8 }} />
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Live Alerts</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>NDMA, AQI &amp; weather</div>
+                </div>
+
+                <div className="card" style={{ padding: '14px 14px', borderTop: '2px solid var(--tiranga-green)' }}>
+                  <Camera size={16} color="var(--tiranga-green-light)" style={{ marginBottom: 8 }} />
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Verified Triage</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>AI check &amp; tracking</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Clean Bottom Helplines Bar */}
+            <div
+              style={{
+                position: 'relative',
+                zIndex: 1,
+                paddingTop: 16,
+                borderTop: '1px solid var(--border-subtle)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12
+              }}
+            >
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                <PhoneCall size={13} color="var(--tiranga-green-light)" />
+                <span>National Helplines</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', fontSize: 12.5 }}>
+                <span><b className="num-tabular" style={{ color: 'var(--tiranga-saffron)' }}>112</b> <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>Emergency</span></span>
+                <span><b className="num-tabular" style={{ color: 'var(--tiranga-saffron)' }}>108</b> <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>Medical</span></span>
+                <span><b className="num-tabular" style={{ color: 'var(--tiranga-saffron)' }}>101</b> <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>Fire</span></span>
+                <span><b className="num-tabular" style={{ color: 'var(--tiranga-saffron)' }}>1078</b> <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>NDMA</span></span>
+              </div>
+            </div>
+          </section>
+
+          {/* Right Auth Column (Full Desktop Card + Mobile Standalone) */}
+          <div className="login-auth-column">
           <div
             className="card"
             style={{
@@ -437,11 +591,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     padding: '10px 14px',
                     justifyContent: 'space-between',
                     borderColor: 'var(--tiranga-green-border)',
-                    fontWeight: 600
+                    fontWeight: 600,
+                    whiteSpace: 'normal',
+                    textAlign: 'left',
+                    lineHeight: 1.35
                   }}
                 >
                   <span>Skip Login — Emergency Report &amp; Vital India Info</span>
-                  <ArrowRight size={14} color="var(--tiranga-green)" />
+                  <ArrowRight size={14} color="var(--tiranga-green)" style={{ flexShrink: 0 }} />
                 </button>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center' }}>
                   No account required to report an urgent emergency or check India alerts &amp; helplines.
@@ -450,12 +607,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </div>
           </div>
 
-          {/* Emergency Direct Helplines Footer */}
+          {/* Emergency Direct Helplines Footer (Mobile / Tablet Only) */}
           <div
-            className="card"
+            className="card login-mobile-helplines"
             style={{
               padding: '10px 14px',
-              display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               flexWrap: 'wrap',
@@ -469,6 +625,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               Emergency <b>112</b> • Ambulance <b>108</b> • Fire <b>101</b> • NDMA <b>1078</b>
             </span>
           </div>
+        </div>
         </div>
       </main>
     </div>
