@@ -10,6 +10,7 @@ import com.aegisops.platform.entity.ResponseTeamEntity;
 import com.aegisops.platform.enums.PriorityLevel;
 import com.aegisops.platform.enums.RequestCategory;
 import com.aegisops.platform.enums.RequestStatus;
+import com.aegisops.platform.enums.TeamStatus;
 import com.aegisops.platform.enums.VerificationStatus;
 import com.aegisops.platform.repository.AssignmentRepository;
 import com.aegisops.platform.repository.AuditLogRepository;
@@ -164,7 +165,17 @@ public class EmergencyRequestService {
     }
 
     public List<EmergencyRequestEntity> getRequests(String zoneId, RequestStatus status, PriorityLevel priorityLevel, String incidentType) {
-        return requestRepository.findFiltered(zoneId, status, priorityLevel, incidentType);
+        return getRequests(zoneId, status, priorityLevel, incidentType, false);
+    }
+
+    public List<EmergencyRequestEntity> getRequests(String zoneId, RequestStatus status, PriorityLevel priorityLevel, String incidentType, boolean includeCompleted) {
+        List<EmergencyRequestEntity> results = requestRepository.findFiltered(zoneId, status, priorityLevel, incidentType);
+        if (status == null && !includeCompleted) {
+            return results.stream()
+                    .filter(r -> r.getStatus() != RequestStatus.RESOLVED && r.getStatus() != RequestStatus.CANCELLED)
+                    .toList();
+        }
+        return results;
     }
 
     public Optional<EmergencyRequestEntity> getRequestById(String id) {
@@ -249,13 +260,23 @@ public class EmergencyRequestService {
                             .findFirst()
                             .orElse(req.getSlaTargetMinutes());
 
+                    Map<String, Object> publicSummary = new LinkedHashMap<>();
+                    publicSummary.put("id", req.getId());
+                    publicSummary.put("trackingCode", req.getTrackingCode());
+                    publicSummary.put("title", req.getTitle());
+                    publicSummary.put("address", req.getAddress());
+                    publicSummary.put("incidentType", req.getIncidentType());
+                    publicSummary.put("status", st.name());
+                    publicSummary.put("priorityLevel", req.getPriorityLevel().name());
+                    publicSummary.put("slaTargetMinutes", req.getSlaTargetMinutes());
+
                     Map<String, Object> payload = new LinkedHashMap<>();
                     payload.put("report", Map.of(
                             "trackingId", req.getTrackingCode(),
                             "incidentId", req.getId(),
                             "status", req.getVerificationStatus().name()
                     ));
-                    payload.put("incident", req);
+                    payload.put("incident", publicSummary);
                     payload.put("incidentStatus", st.name());
                     payload.put("stageKey", stageKey);
                     payload.put("stageLabel", stageLabel);
@@ -422,6 +443,56 @@ public class EmergencyRequestService {
 
         broadcastService.broadcastRequestEvent("REQUEST_VERIFIED", updated);
         return updated;
+    }
+
+    @Transactional
+    public void deleteIncident(String id, String actorId, String actorName) {
+        EmergencyRequestEntity entity = requestRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Request not found: " + id));
+
+        // Release any teams exclusively assigned to this request and clear FK-restricted assignment rows
+        List<AssignmentEntity> assignments = assignmentRepository.findByRequestId(id);
+        for (AssignmentEntity assignment : assignments) {
+            if (assignment.getTeamId() != null) {
+                boolean hasOtherActiveAssignments = assignmentRepository.findByTeamId(assignment.getTeamId()).stream()
+                        .anyMatch(other -> !id.equals(other.getRequestId())
+                                && other.getStatus() != com.aegisops.platform.enums.AssignmentStatus.RESOLVED);
+                if (!hasOtherActiveAssignments) {
+                    teamRepository.findById(assignment.getTeamId()).ifPresent(team -> {
+                        if (team.getStatus() != TeamStatus.AVAILABLE) {
+                            team.setStatus(TeamStatus.AVAILABLE);
+                            ResponseTeamEntity savedTeam = teamRepository.save(team);
+                            broadcastService.broadcastTeamStatus(savedTeam, null);
+                        }
+                    });
+                }
+            }
+        }
+        if (!assignments.isEmpty()) {
+            assignmentRepository.deleteAll(assignments);
+            assignmentRepository.flush();
+        }
+
+        String trackingCode = entity.getTrackingCode();
+        String title = entity.getTitle();
+        requestRepository.delete(entity);
+        requestRepository.flush();
+        riskZoneService.recalculateAllZones();
+
+        AuditLogEntity audit = new AuditLogEntity(
+                "audit-" + UUID.randomUUID().toString().substring(0, 8),
+                "EMERGENCY_REQUEST",
+                id,
+                "ADMIN_REPORT_DELETED",
+                actorId != null ? actorId : "admin",
+                actorName != null ? actorName : "NDMA Administrator",
+                "Permanently deleted report " + trackingCode + " (" + title + ")"
+        );
+        audit.setPreviousValue(String.format("{\"trackingCode\": \"%s\", \"status\": \"%s\"}", trackingCode, entity.getStatus()));
+        audit.setNewValue("{\"deleted\": true}");
+        auditLogRepository.save(audit);
+
+        broadcastService.broadcastRequestEvent("REQUEST_DELETED", entity);
     }
 
     @Transactional

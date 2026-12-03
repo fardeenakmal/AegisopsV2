@@ -573,3 +573,15 @@ export async function updateAdminUser(
   }
   return res.json();
 }
+
+export async function deleteAdminIncident(id: string): Promise<{ success: boolean; deletedId: string; message?: string }> {
+  const res = await fetch(`${API_BASE}/admin/incidents/${id}`, {
+    method: 'DELETE',
+    headers: { ...getAuthHeader() }
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to delete emergency report');
+  }
+  return res.json();
+}

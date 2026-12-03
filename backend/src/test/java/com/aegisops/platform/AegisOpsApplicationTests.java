@@ -11,10 +11,17 @@ import com.aegisops.platform.service.HeuristicPriorityScoringEngine;
 import com.aegisops.platform.service.MediaForensicsService;
 import com.aegisops.platform.service.MultilingualTriageService;
 import com.aegisops.platform.service.PriorityScoringEngine;
+import com.aegisops.platform.service.AuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -28,8 +35,15 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AegisOpsApplicationTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private AuthService authService;
 
     @Autowired
     private HeuristicPriorityScoringEngine scoringEngine;
@@ -168,6 +182,32 @@ class AegisOpsApplicationTests {
         Map<String, Object> tracking = requestService.getDetailedTrackingReport(created.getTrackingCode()).orElseThrow();
         assertEquals("COMPLETED", tracking.get("stageKey"));
         assertEquals(100, tracking.get("progressPercent"));
+
+        // Completed report must NOT appear in default active queue, while includeCompleted=true returns it
+        assertTrue(requestService.getRequests(null, null, null, null).stream()
+                .noneMatch(r -> r.getId().equals(created.getId())));
+        assertTrue(requestService.getRequests(null, null, null, null, true).stream()
+                .anyMatch(r -> r.getId().equals(created.getId())));
+
+        // Verify RBAC: Citizen/Anonymous cannot view reports or delete; Admin can view & delete
+        String citizenToken = String.valueOf(authService.login("citizen", "Password@123").get("token"));
+        String adminToken = String.valueOf(authService.login("admin", "Password@123").get("token"));
+
+        mockMvc.perform(get("/api/incidents")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/incidents").header("Authorization", "Bearer " + citizenToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/incidents").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/admin/incidents/" + created.getId())
+                        .header("Authorization", "Bearer " + citizenToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/admin/incidents/" + created.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        assertTrue(requestService.getRequestById(created.getId()).isEmpty());
     }
 }
 

@@ -17,7 +17,8 @@ import {
   Search,
   Volume2,
   X,
-  Crosshair
+  Crosshair,
+  Trash2
 } from 'lucide-react';
 import { Incident, MediaForensicReport, Resource } from '../types';
 import {
@@ -25,6 +26,7 @@ import {
   fetchAdminRequests,
   verifyAdminIncident,
   updateAdminIncidentStatus,
+  deleteAdminIncident,
   analyzeIncidentMedia,
   analyzeStandaloneImage,
   fetchAdminUsers,
@@ -53,9 +55,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [adminRequests, setAdminRequests] = useState<Incident[]>(incidents);
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ACTIVE');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Verification action state
   const [verifyNotes, setVerifyNotes] = useState('');
@@ -105,14 +108,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const filteredRequests = adminRequests.filter((r) => {
     const vStatus = r.verificationStatus || 'PENDING_REVIEW';
-    if (statusFilter === 'ONGOING') {
+    const isResolvedOrCancelled = r.status === 'RESOLVED' || r.status === 'CANCELLED' || r.status === 'CLOSED';
+    if (statusFilter === 'ACTIVE') {
+      if (isResolvedOrCancelled) return false;
+    } else if (statusFilter === 'PENDING_REVIEW') {
+      if (vStatus !== 'PENDING_REVIEW' || isResolvedOrCancelled) return false;
+    } else if (statusFilter === 'GENUINE') {
+      if (vStatus !== 'GENUINE' || isResolvedOrCancelled) return false;
+    } else if (statusFilter === 'ONGOING') {
       if (r.status !== 'TRIAGED' && r.status !== 'DISPATCHED' && r.status !== 'ON_SCENE' && (r.status as string) !== 'ASSIGNED') {
         return false;
       }
     } else if (statusFilter === 'COMPLETED') {
       if (r.status !== 'RESOLVED') return false;
-    } else if (statusFilter !== 'ALL' && vStatus !== statusFilter) {
-      return false;
+    } else if (statusFilter === 'FAKE') {
+      if (vStatus !== 'FAKE' && r.status !== 'CANCELLED') return false;
     }
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
@@ -127,7 +137,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
 
   const selectedIncident =
-    adminRequests.find((r) => r.id === selectedId) || filteredRequests[0] || null;
+    filteredRequests.find((r) => r.id === selectedId) || filteredRequests[0] || null;
 
   const handleAnalyzeAttached = async (inc: Incident) => {
     setBusyAction('analyze');
@@ -198,6 +208,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       loadAdminData();
     } catch (err: any) {
       showNotice(`Status update failed: ${err.message}`);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDeleteIncident = async (inc: Incident) => {
+    setBusyAction('DELETE');
+    try {
+      await deleteAdminIncident(inc.id);
+      setAdminRequests((prev) => prev.filter((r) => r.id !== inc.id));
+      if (selectedId === inc.id) {
+        setSelectedId(null);
+      }
+      setConfirmDeleteId(null);
+      soundAlertService.playAlertChime('LOW');
+      showNotice(`Report ${inc.trackingCode} permanently deleted.`);
+      onDataUpdated();
+      loadAdminData();
+    } catch (err: any) {
+      showNotice(`Delete failed: ${err.message}`);
     } finally {
       setBusyAction(null);
     }
@@ -496,14 +526,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             <div className="touch-scroll-x" style={{ display: 'flex', gap: 4, paddingBottom: 2 }}>
-              {['ALL', 'PENDING_REVIEW', 'GENUINE', 'ONGOING', 'COMPLETED', 'FAKE'].map((f) => (
+              {[
+                { key: 'ACTIVE', label: 'Active Queue' },
+                { key: 'PENDING_REVIEW', label: 'Pending Review' },
+                { key: 'GENUINE', label: 'Genuine' },
+                { key: 'ONGOING', label: 'Ongoing' },
+                { key: 'COMPLETED', label: 'Completed' },
+                { key: 'FAKE', label: 'Fake / Cancelled' },
+                { key: 'ALL', label: 'All Reports' }
+              ].map((f) => (
                 <button
-                  key={f}
-                  onClick={() => setStatusFilter(f)}
-                  className={`btn ${statusFilter === f ? 'btn-primary' : 'btn-secondary'}`}
+                  key={f.key}
+                  onClick={() => {
+                    setStatusFilter(f.key);
+                    setConfirmDeleteId(null);
+                  }}
+                  className={`btn ${statusFilter === f.key ? 'btn-primary' : 'btn-secondary'}`}
                   style={{ fontSize: 10.5, padding: '3px 9px', whiteSpace: 'nowrap', flexShrink: 0 }}
                 >
-                  {f.replace('_', ' ')}
+                  {f.label}
                 </button>
               ))}
             </div>
@@ -523,7 +564,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   return (
                     <div
                       key={inc.id}
-                      onClick={() => setSelectedId(inc.id)}
+                      onClick={() => {
+                        setSelectedId(inc.id);
+                        setConfirmDeleteId(null);
+                      }}
                       style={{
                         padding: '10px 11px',
                         borderRadius: 6,
@@ -597,14 +641,47 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => onSelectIncident(selectedIncident)}
-                    className="btn btn-secondary"
-                    style={{ fontSize: 11.5 }}
-                  >
-                    <Crosshair size={13} />
-                    <span>Open Dispatch Modal</span>
-                  </button>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      onClick={() => onSelectIncident(selectedIncident)}
+                      className="btn btn-secondary"
+                      style={{ fontSize: 11.5 }}
+                    >
+                      <Crosshair size={13} />
+                      <span>Open Dispatch Modal</span>
+                    </button>
+                    {confirmDeleteId === selectedIncident.id ? (
+                      <>
+                        <button
+                          onClick={() => handleDeleteIncident(selectedIncident)}
+                          disabled={busyAction !== null}
+                          className="btn btn-danger"
+                          style={{ fontSize: 11.5 }}
+                        >
+                          <Trash2 size={13} />
+                          <span>{busyAction === 'DELETE' ? 'Deleting...' : 'Confirm Delete'}</span>
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(null)}
+                          disabled={busyAction !== null}
+                          className="btn btn-secondary"
+                          style={{ fontSize: 11.5 }}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmDeleteId(selectedIncident.id)}
+                        disabled={busyAction !== null}
+                        className="btn btn-secondary"
+                        style={{ fontSize: 11.5, color: 'var(--status-critical)', borderColor: 'var(--status-critical-border)' }}
+                      >
+                        <Trash2 size={13} />
+                        <span>Delete Report</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Reporter / Citizen Identity Box */}
@@ -843,6 +920,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
                         );
                       })}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                      <b style={{ color: 'var(--status-critical)' }}>Permanent Removal:</b> Deletes this report and any linked unit assignments.
+                    </div>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {confirmDeleteId === selectedIncident.id ? (
+                        <>
+                          <button
+                            onClick={() => handleDeleteIncident(selectedIncident)}
+                            disabled={busyAction !== null}
+                            className="btn btn-danger"
+                            style={{ fontSize: 11.5 }}
+                          >
+                            <Trash2 size={13} />
+                            <span>{busyAction === 'DELETE' ? 'Deleting...' : 'Confirm Permanent Delete'}</span>
+                          </button>
+                          <button
+                            onClick={() => setConfirmDeleteId(null)}
+                            disabled={busyAction !== null}
+                            className="btn btn-secondary"
+                            style={{ fontSize: 11.5 }}
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmDeleteId(selectedIncident.id)}
+                          disabled={busyAction !== null}
+                          className="btn btn-danger"
+                          style={{ fontSize: 11.5 }}
+                        >
+                          <Trash2 size={13} />
+                          <span>Delete Report</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

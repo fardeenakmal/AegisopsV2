@@ -43,19 +43,17 @@ public class AlertBroadcastService {
             Map<String, Object> payload = Map.of(
                     "type", eventType,
                     "timestamp", Instant.now().toString(),
-                    "data", request
+                    "data", Map.of(
+                            "id", request.getId(),
+                            "trackingCode", request.getTrackingCode() != null ? request.getTrackingCode() : "",
+                            "status", request.getStatus() != null ? request.getStatus().name() : "REPORTED",
+                            "priorityLevel", request.getPriorityLevel() != null ? request.getPriorityLevel().name() : "MEDIUM",
+                            "incidentType", request.getIncidentType() != null ? request.getIncidentType() : "OTHER",
+                            "isLifeThreatening", Boolean.TRUE.equals(request.getIsLifeThreatening())
+                    )
             );
-            messagingTemplate.convertAndSend("/topic/requests", payload);
-            if (request.getZoneId() != null) {
-                messagingTemplate.convertAndSend("/topic/zones/" + request.getZoneId(), payload);
-            }
-            if ("CRITICAL".equalsIgnoreCase(request.getPriorityLevel().name())) {
-                messagingTemplate.convertAndSend("/topic/alerts", Map.of(
-                        "type", "CRITICAL_REQUEST_INTAKE",
-                        "timestamp", Instant.now().toString(),
-                        "data", request
-                ));
-            }
+            // Only Admin workstations subscribe to /topic/admin/requests so citizen screens never receive report streams
+            messagingTemplate.convertAndSend("/topic/admin/requests", payload);
         } catch (Exception ex) {
             log.warn("STOMP broadcast request error: {}", ex.getMessage());
         }

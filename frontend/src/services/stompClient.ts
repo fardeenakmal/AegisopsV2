@@ -16,8 +16,10 @@ class EmergencyStompClient {
   private statusListeners: ((status: StompConnectionStatus) => void)[] = [];
   private eventHandlers: Map<string, StompEventHandler[]> = new Map();
   private currentStatus: StompConnectionStatus = 'DISCONNECTED';
+  private isAdminSession = false;
 
-  public connect(token?: string) {
+  public connect(token?: string, isAdmin = false) {
+    this.isAdminSession = isAdmin;
     if (this.client && this.client.active) return;
 
     this.setStatus('CONNECTING');
@@ -68,15 +70,17 @@ class EmergencyStompClient {
   private subscribeTopics() {
     if (!this.client || !this.client.connected) return;
 
-    // 1. Topic: Critical and Regional Alerts
+    // 1. Topic: Critical and Regional Public Hazard Bulletins
     this.client.subscribe('/topic/alerts', (message: IMessage) => {
       this.handleIncomingMessage(message);
     });
 
-    // 2. Topic: Incoming Requests & Priority Overrides
-    this.client.subscribe('/topic/requests', (message: IMessage) => {
-      this.handleIncomingMessage(message);
-    });
+    // 2. Topic: Admin-only Incoming Citizen Reports & Status Updates
+    if (this.isAdminSession) {
+      this.client.subscribe('/topic/admin/requests', (message: IMessage) => {
+        this.handleIncomingMessage(message);
+      });
+    }
 
     // 3. Topic: Tactical Response Team Status & Telemetry
     this.client.subscribe('/topic/teams', (message: IMessage) => {

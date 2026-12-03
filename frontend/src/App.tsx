@@ -181,22 +181,24 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Initial Load & Zone-driven Refetch
+  // Initial Load & Zone/Role-driven Refetch
   useEffect(() => {
-    loadAllData();
-  }, [activeZone]);
+    loadAllData(activeRole);
+  }, [activeZone, activeRole]);
 
-  const loadAllData = async () => {
+  const loadAllData = async (roleOverride?: UserRole) => {
+    const effectiveRole = roleOverride ?? activeRole;
+    const isAdminUser = effectiveRole === 'ADMIN';
     try {
       const [incList, resList, hospList, predList, zoneList, alertList] = await Promise.all([
-        fetchIncidents({ zone: activeZone }).catch(() => []),
+        isAdminUser ? fetchIncidents({ zone: activeZone }).catch(() => []) : Promise.resolve([]),
         fetchResources({ zone: activeZone }).catch(() => []),
         fetchHospitals(activeZone).catch(() => []),
         fetchPredictions(activeZone).catch(() => []),
         fetchZones().catch(() => []),
         fetchAlerts().catch(() => [])
       ]);
-      setIncidents(incList || []);
+      setIncidents(isAdminUser ? incList || [] : []);
       setResources(resList || []);
       setHospitals(hospList || []);
       setPredictions(predList || []);
@@ -246,7 +248,7 @@ export const App: React.FC = () => {
     });
 
     const token = localStorage.getItem('aegisops_token') || undefined;
-    emergencyStompClient.connect(token);
+    emergencyStompClient.connect(token, activeRole === 'ADMIN');
     if (activeZone) {
       emergencyStompClient.subscribeZone(activeZone);
     }
@@ -255,7 +257,7 @@ export const App: React.FC = () => {
       unsubStatus();
       unsubEvents();
     };
-  }, [activeZone]);
+  }, [activeZone, activeRole]);
 
   const unreadAlertCount = alerts.filter((a) => {
     try {
@@ -354,8 +356,10 @@ export const App: React.FC = () => {
             setIsAuthenticated(true);
             setGuestSkippedLogin(false);
             setActiveView(user.role === 'ADMIN' ? 'admin' : 'dashboard');
+            emergencyStompClient.disconnect();
+            emergencyStompClient.connect(token, user.role === 'ADMIN');
           }
-          loadAllData();
+          loadAllData(user.role);
         }}
       />
     );
@@ -542,7 +546,11 @@ export const App: React.FC = () => {
                     style={{ flex: 1 }}
                   >
                     <List size={13} />
-                    <span>Queue ({incidents.length})</span>
+                    <span>
+                      {activeRole === 'ADMIN'
+                        ? `Queue (${incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'CANCELLED' && i.status !== 'CLOSED').length})`
+                        : `Alerts (${alerts.length})`}
+                    </span>
                   </button>
                   <button
                     onClick={() => setMobileDashboardTab('split')}
@@ -559,29 +567,116 @@ export const App: React.FC = () => {
                 {/* Left: GIS Map */}
                 <div className="mobile-map-container">
                   <LiveMap
-                    incidents={incidents}
+                    incidents={
+                      activeRole === 'ADMIN'
+                        ? incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'CANCELLED' && i.status !== 'CLOSED')
+                        : []
+                    }
                     resources={resources}
                     hospitals={hospitals}
                     predictions={predictions}
                     zones={zones}
-                    selectedIncident={selectedIncident}
-                    onSelectIncident={handleSelectIncidentMobile}
+                    selectedIncident={activeRole === 'ADMIN' ? selectedIncident : null}
+                    onSelectIncident={activeRole === 'ADMIN' ? handleSelectIncidentMobile : () => {}}
                     activeZone={activeZone}
                     theme={theme}
                   />
                 </div>
 
-                {/* Right: Incident Queue */}
+                {/* Right: Admin Incident Queue OR Citizen Quick Help & Live Advisories (No Citizen access to reports) */}
                 <div className="mobile-queue-container">
-                  <IncidentQueue
-                    incidents={incidents}
-                    selectedIncident={selectedIncident}
-                    onSelectIncident={handleSelectIncidentMobile}
-                    onOpenDispatch={(inc) => setSelectedIncident(inc)}
-                    canDispatch={isStaffUser}
-                    onRefresh={handleManualRefresh}
-                    isRefreshing={isRefreshing}
-                  />
+                  {activeRole === 'ADMIN' ? (
+                    <IncidentQueue
+                      incidents={incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'CANCELLED' && i.status !== 'CLOSED')}
+                      selectedIncident={selectedIncident}
+                      onSelectIncident={handleSelectIncidentMobile}
+                      onOpenDispatch={(inc) => setSelectedIncident(inc)}
+                      canDispatch={isStaffUser}
+                      onRefresh={handleManualRefresh}
+                      isRefreshing={isRefreshing}
+                    />
+                  ) : (
+                    <div className="panel" style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                      <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-surface)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+                          Citizen Safety &amp; Advisories
+                        </span>
+                        <span className="badge badge-info" style={{ fontSize: 10 }}>{alerts.length} Live</span>
+                      </div>
+
+                      <div style={{ padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
+                        <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8, borderLeft: '3px solid var(--tiranga-saffron)' }}>
+                          <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                            Emergency Actions
+                          </div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                            Submitted emergency reports go directly to NDMA/SDMA administrators for verification &amp; dispatch. Use your tracking code to check ticket progress.
+                          </div>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <button onClick={() => setShowReportModal(true)} className="btn btn-saffron" style={{ flex: '1 1 130px', fontSize: 12 }}>
+                              + Report Incident
+                            </button>
+                            <button onClick={() => setShowTrackModal(true)} className="btn btn-secondary" style={{ flex: '1 1 130px', fontSize: 12 }}>
+                              Track My Report
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="card" style={{ padding: 12 }}>
+                          <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--tiranga-green)', textTransform: 'uppercase', marginBottom: 8 }}>
+                            Official India Emergency Helplines
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6, fontSize: 11.5 }}>
+                            {[
+                              { num: '112', label: 'National Emergency' },
+                              { num: '108', label: 'Ambulance / EMS' },
+                              { num: '101', label: 'Fire & Rescue' },
+                              { num: '1078', label: 'NDMA Disaster Cell' }
+                            ].map((h) => (
+                              <a
+                                key={h.num}
+                                href={`tel:${h.num}`}
+                                style={{ padding: '7px 9px', borderRadius: 6, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', textDecoration: 'none' }}
+                              >
+                                <div className="num-tabular" style={{ fontSize: 14, fontWeight: 700, color: 'var(--tiranga-saffron-dark)' }}>{h.num}</div>
+                                <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{h.label}</div>
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                            Live Official Bulletins &amp; Hazard Feeds
+                          </div>
+                          {alerts.length === 0 ? (
+                            <div style={{ padding: 16, textAlign: 'center', fontSize: 11.5, color: 'var(--text-muted)', background: 'var(--bg-surface)', borderRadius: 6, border: '1px dashed var(--border-subtle)' }}>
+                              No active hazard alerts right now.
+                            </div>
+                          ) : (
+                            alerts.slice(0, 10).map((a) => (
+                              <div key={a.id} className="card" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                                  <span className={`badge ${a.severity === 'CRITICAL' ? 'badge-critical' : 'badge-warning'}`} style={{ fontSize: 9.5 }}>
+                                    {a.severity || 'ALERT'}
+                                  </span>
+                                  <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{a.sourceFeed || 'NDMA'}</span>
+                                </div>
+                                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.35 }}>
+                                  {a.title}
+                                </div>
+                                {a.summary && (
+                                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                                    {a.summary.length > 140 ? a.summary.slice(0, 140) + '...' : a.summary}
+                                  </div>
+                                )}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -609,7 +704,7 @@ export const App: React.FC = () => {
         </main>
 
         {/* Modals & Drawers */}
-        {selectedIncident && (
+        {selectedIncident && activeRole === 'ADMIN' && (
           <IncidentDetailModal
             incident={selectedIncident}
             currentUser={currentUser}
@@ -662,20 +757,26 @@ export const App: React.FC = () => {
                 localStorage.setItem('aegisops_token', token);
                 localStorage.setItem('aegisops_user', JSON.stringify(user));
                 setIsAuthenticated(true);
+                emergencyStompClient.disconnect();
+                emergencyStompClient.connect(token, user.role === 'ADMIN');
                 if (user.role === 'ADMIN') {
                   setActiveView('admin');
                 } else {
                   setActiveView('dashboard');
                 }
+                loadAllData(user.role);
               } else {
                 localStorage.removeItem('aegisops_token');
                 localStorage.removeItem('aegisops_user');
+                setIncidents([]);
+                setSelectedIncident(null);
                 setIsAuthenticated(false);
                 setGuestSkippedLogin(false);
                 setOperationalMode('LIVE');
                 setActiveView('dashboard');
+                emergencyStompClient.disconnect();
+                loadAllData('CITIZEN');
               }
-              loadAllData();
             }}
           />
         )}

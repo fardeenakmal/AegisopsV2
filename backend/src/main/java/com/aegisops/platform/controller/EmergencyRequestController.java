@@ -97,15 +97,16 @@ public class EmergencyRequestController {
         }
     }
 
-    // Dashboard incident feed (supports both /api/incidents and /api/requests)
+    // Dashboard incident feed (Admin only; excludes RESOLVED/CANCELLED unless includeCompleted=true or status param given)
     @GetMapping({"/incidents", "/requests"})
     public ResponseEntity<List<EmergencyRequestEntity>> getRequests(
             @RequestParam(required = false) String zone,
             @RequestParam(required = false) RequestStatus status,
             @RequestParam(required = false) PriorityLevel severity,
-            @RequestParam(required = false) String type
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false, defaultValue = "false") boolean includeCompleted
     ) {
-        List<EmergencyRequestEntity> list = requestService.getRequests(zone, status, severity, type);
+        List<EmergencyRequestEntity> list = requestService.getRequests(zone, status, severity, type, includeCompleted);
         return ResponseEntity.ok(list);
     }
 

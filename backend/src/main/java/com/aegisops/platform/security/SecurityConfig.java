@@ -51,9 +51,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/actuator/**", "/health", "/health/**", "/metrics", "/metrics/**").permitAll()
                         .requestMatchers("/api/system/health").permitAll()
-                        // Public citizen reporting intake & NLP triage
+                        // Public citizen reporting intake, own-ticket status tracking & NLP triage
                         .requestMatchers(HttpMethod.POST, "/api/requests", "/api/reports", "/api/nlp/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/requests/**", "/api/reports/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/reports/*/status").permitAll()
                         .requestMatchers("/api/public/**", "/api/nlp/**").permitAll()
                         // Public or telemetry data, hospitals, and national mutual aid
                         .requestMatchers("/api/zones/**", "/api/external/**", "/api/alerts/**", "/api/hospitals/**", "/api/aggregation/**").permitAll()
@@ -62,11 +62,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/predictions/**").permitAll()
                         // WebSocket STOMP handshake endpoints
                         .requestMatchers("/ws/**", "/ws-emergency/**").permitAll()
-                        // Role-guarded administrative endpoints
+                        // Admin-only access to incident reports & audit logs
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/incidents", "/api/incidents/**", "/api/requests", "/api/requests/**", "/api/reports/**", "/api/audit-logs/**").hasRole("ADMIN")
                         .requestMatchers("/api/dispatch/**").hasAnyRole("ADMIN", "DISPATCHER")
                         .requestMatchers("/api/responder/**").hasAnyRole("ADMIN", "DISPATCHER", "FIELD_RESPONDER")
-                        // Allow all dashboard GET feeds for public awareness / guest dispatchers
+                        // Remaining public read feeds (hospitals, teams, zones, routes)
                         .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
                         .anyRequest().authenticated()
                 )

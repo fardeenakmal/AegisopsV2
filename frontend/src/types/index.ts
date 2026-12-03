@@ -57,11 +57,13 @@ export type IncidentStatus =
   | 'REPORTED'
   | 'VERIFIED'
   | 'TRIAGED'
+  | 'ASSIGNED'
   | 'DISPATCHED'
   | 'ON_SCENE'
   | 'CONTAINED'
   | 'RESOLVED'
   | 'CLOSED'
+  | 'CANCELLED'
   | 'REJECTED_SPAM';
 
 export type ReportStatus =

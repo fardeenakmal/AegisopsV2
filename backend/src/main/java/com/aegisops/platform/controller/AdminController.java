@@ -75,9 +75,13 @@ public class AdminController {
         long completedCount = allRequests.stream()
                 .filter(r -> r.getStatus() == RequestStatus.RESOLVED)
                 .count();
+        long activeCount = allRequests.stream()
+                .filter(r -> r.getStatus() != RequestStatus.RESOLVED && r.getStatus() != RequestStatus.CANCELLED)
+                .count();
 
         Map<String, Object> overview = new LinkedHashMap<>();
         overview.put("totalRequests", allRequests.size());
+        overview.put("activeCount", activeCount);
         overview.put("pendingReviewCount", pendingReviewCount);
         overview.put("genuineCount", genuineCount);
         overview.put("fakeCount", fakeCount);
@@ -175,6 +179,26 @@ public class AdminController {
                     "mediaForensics", updated.getMediaForensics(),
                     "videoUrls", updated.getVideoUrls()
             ));
+        } catch (Exception ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/incidents/{id}")
+    public ResponseEntity<?> deleteIncident(
+            @PathVariable String id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        try {
+            String actorId = principal != null ? principal.getId() : "admin";
+            String actorName = principal != null ? principal.getFullName() : "NDMA Administrator";
+            requestService.deleteIncident(id, actorId, actorName);
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "deletedId", id,
+                    "message", "Emergency report permanently deleted."
+            ));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.status(404).body(Map.of("error", ex.getMessage()));
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
         }
