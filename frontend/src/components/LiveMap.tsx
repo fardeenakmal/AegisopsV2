@@ -193,8 +193,8 @@ export const LiveMap: React.FC<LiveMapProps> = ({
     }, 200);
 
     fetchSectorWeather(sector.lat, sector.lng);
-    return () => clearTimeout(resizeTimer);
     fetchSectorRiver(sector.lat, sector.lng);
+    return () => clearTimeout(resizeTimer);
   }, [activeZone]);
 
   const fetchSectorWeather = async (lat?: number, lng?: number) => {

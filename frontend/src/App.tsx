@@ -1,23 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { Map, List, Columns2, Zap, Trash2, ArrowLeft, X } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
-import { LiveMap } from './components/LiveMap';
 import { IncidentQueue } from './components/IncidentQueue';
-import { IncidentDetailModal } from './components/IncidentDetailModal';
-import { CitizenReportingModal } from './components/CitizenReportingModal';
-import { ResponderView } from './components/ResponderView';
-import { HospitalTriagePanel } from './components/HospitalTriagePanel';
-import { StateNationalRollup } from './components/StateNationalRollup';
-import { PredictionSimulationModal } from './components/PredictionSimulationModal';
-import { BroadcastModal } from './components/BroadcastModal';
-import { AuditLogModal } from './components/AuditLogModal';
-import { MetricsHealthModal } from './components/MetricsHealthModal';
-import { AuthModal } from './components/AuthModal';
-import { LiveDisasterFeedsModal } from './components/LiveDisasterFeedsModal';
-import { AdminDashboard } from './components/AdminDashboard';
 import { LoginPage } from './components/LoginPage';
-import { MinimalGuestDashboard } from './components/MinimalGuestDashboard';
-import { TrackReportModal } from './components/ReportTrackerCard';
 import {
   fetchIncidents,
   fetchResources,
@@ -29,9 +14,74 @@ import {
   clearSimulationDrill
 } from './services/api';
 import { Incident, Resource, Hospital, PredictionAlert, UserRole } from './types';
-import { AlertCenterDrawer, AlertItem } from './components/AlertCenterDrawer';
+import type { AlertItem } from './components/AlertCenterDrawer';
 import { soundAlertService } from './services/soundAlertService';
 import { emergencyStompClient } from './services/stompClient';
+
+const LiveMap = lazy(() => import('./components/LiveMap').then((m) => ({ default: m.LiveMap })));
+const IncidentDetailModal = lazy(() =>
+  import('./components/IncidentDetailModal').then((m) => ({ default: m.IncidentDetailModal }))
+);
+const CitizenReportingModal = lazy(() =>
+  import('./components/CitizenReportingModal').then((m) => ({ default: m.CitizenReportingModal }))
+);
+const ResponderView = lazy(() =>
+  import('./components/ResponderView').then((m) => ({ default: m.ResponderView }))
+);
+const HospitalTriagePanel = lazy(() =>
+  import('./components/HospitalTriagePanel').then((m) => ({ default: m.HospitalTriagePanel }))
+);
+const StateNationalRollup = lazy(() =>
+  import('./components/StateNationalRollup').then((m) => ({ default: m.StateNationalRollup }))
+);
+const PredictionSimulationModal = lazy(() =>
+  import('./components/PredictionSimulationModal').then((m) => ({ default: m.PredictionSimulationModal }))
+);
+const BroadcastModal = lazy(() =>
+  import('./components/BroadcastModal').then((m) => ({ default: m.BroadcastModal }))
+);
+const AuditLogModal = lazy(() =>
+  import('./components/AuditLogModal').then((m) => ({ default: m.AuditLogModal }))
+);
+const MetricsHealthModal = lazy(() =>
+  import('./components/MetricsHealthModal').then((m) => ({ default: m.MetricsHealthModal }))
+);
+const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
+const LiveDisasterFeedsModal = lazy(() =>
+  import('./components/LiveDisasterFeedsModal').then((m) => ({ default: m.LiveDisasterFeedsModal }))
+);
+const AdminDashboard = lazy(() =>
+  import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const MinimalGuestDashboard = lazy(() =>
+  import('./components/MinimalGuestDashboard').then((m) => ({ default: m.MinimalGuestDashboard }))
+);
+const TrackReportModal = lazy(() =>
+  import('./components/ReportTrackerCard').then((m) => ({ default: m.TrackReportModal }))
+);
+const AlertCenterDrawer = lazy(() =>
+  import('./components/AlertCenterDrawer').then((m) => ({ default: m.AlertCenterDrawer }))
+);
+const ProfilePanel = lazy(() =>
+  import('./components/ProfilePanel').then((m) => ({ default: m.ProfilePanel }))
+);
+
+const ViewLoadingFallback: React.FC = () => (
+  <div
+    className="panel"
+    style={{
+      height: '100%',
+      minHeight: 280,
+      display: 'grid',
+      placeItems: 'center',
+      color: 'var(--text-muted)',
+      fontSize: 12.5,
+      fontWeight: 500
+    }}
+  >
+    Loading operational module...
+  </div>
+);
 
 export const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<any>(() => {
@@ -74,11 +124,11 @@ export const App: React.FC = () => {
   });
 
   const [activeZone, setActiveZone] = useState<string>('zone-ndma-in');
-  const [activeView, setActiveView] = useState<'admin' | 'dashboard' | 'responder' | 'hospital' | 'command'>(() => {
+  const [activeView, setActiveView] = useState<'admin' | 'dashboard' | 'responder' | 'hospital' | 'command' | 'profile'>(() => {
     try {
       const hash = window.location.hash.replace('#', '');
       const isStaff = activeRole === 'ADMIN' || activeRole === 'DISPATCHER' || activeRole === 'FIELD_RESPONDER';
-      if (['admin', 'dashboard', 'responder', 'hospital', 'command'].includes(hash)) {
+      if (['admin', 'dashboard', 'responder', 'hospital', 'command', 'profile'].includes(hash)) {
         if (hash === 'admin' && activeRole !== 'ADMIN') return 'dashboard';
         if ((hash === 'command' || hash === 'responder') && !isStaff) return 'dashboard';
         return hash as any;
@@ -97,7 +147,7 @@ export const App: React.FC = () => {
     const handleHash = () => {
       const hash = window.location.hash.replace('#', '');
       const isStaff = activeRole === 'ADMIN' || activeRole === 'DISPATCHER' || activeRole === 'FIELD_RESPONDER';
-      if (['admin', 'dashboard', 'responder', 'hospital', 'command'].includes(hash)) {
+      if (['admin', 'dashboard', 'responder', 'hospital', 'command', 'profile'].includes(hash)) {
         if (hash === 'admin' && activeRole !== 'ADMIN') {
           setActiveView('dashboard');
         } else if ((hash === 'command' || hash === 'responder') && !isStaff) {
@@ -132,16 +182,16 @@ export const App: React.FC = () => {
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
-      const saved = localStorage.getItem('aegisops_theme');
+      const saved = localStorage.getItem('aegisops_theme_v2');
       if (saved === 'light' || saved === 'dark') return saved;
     } catch {}
-    return 'dark';
+    return 'light';
   });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
-      localStorage.setItem('aegisops_theme', theme);
+      localStorage.setItem('aegisops_theme_v2', theme);
     } catch {}
   }, [theme]);
 
@@ -186,12 +236,9 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Initial Load & Zone/Role-driven Refetch
-  useEffect(() => {
-    loadAllData(activeRole);
-  }, [activeZone, activeRole]);
+  const refreshTimerRef = useRef<number | null>(null);
 
-  const loadAllData = async (roleOverride?: UserRole) => {
+  const loadAllData = useCallback(async (roleOverride?: UserRole) => {
     const effectiveRole = roleOverride ?? activeRole;
     const isAdminUser = effectiveRole === 'ADMIN';
     try {
@@ -212,7 +259,22 @@ export const App: React.FC = () => {
     } catch (e) {
       console.error('Error fetching data:', e);
     }
-  };
+  }, [activeRole, activeZone]);
+
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimerRef.current !== null) {
+      window.clearTimeout(refreshTimerRef.current);
+    }
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = null;
+      loadAllData();
+    }, 250);
+  }, [loadAllData]);
+
+  // Initial Load & Zone/Role-driven Refetch
+  useEffect(() => {
+    loadAllData(activeRole);
+  }, [loadAllData, activeRole]);
 
   // Real-Time STOMP over SockJS Live Telemetry & Alerts
   useEffect(() => {
@@ -225,7 +287,7 @@ export const App: React.FC = () => {
         const severity = data?.alert?.severity || data?.severity || 'HIGH';
         const hazard = data?.alert?.riskType || data?.riskType || eventType;
         soundAlertService.playHazardAlert(hazard, severity);
-        loadAllData();
+        scheduleRefresh();
       } else if (
         eventType === 'REQUEST_CREATED' ||
         eventType === 'INCIDENT_CREATED' ||
@@ -246,9 +308,9 @@ export const App: React.FC = () => {
         } else {
           soundAlertService.playHazardAlert(data?.incidentType || data?.type || '', 'MEDIUM');
         }
-        loadAllData();
+        scheduleRefresh();
       } else {
-        loadAllData();
+        scheduleRefresh();
       }
     });
 
@@ -261,17 +323,21 @@ export const App: React.FC = () => {
     return () => {
       unsubStatus();
       unsubEvents();
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+        refreshTimerRef.current = null;
+      }
     };
-  }, [activeZone, activeRole]);
+  }, [activeZone, activeRole, scheduleRefresh]);
 
-  const unreadAlertCount = alerts.filter((a) => {
+  const unreadAlertCount = useMemo(() => {
     try {
       const readSet = new Set(JSON.parse(localStorage.getItem('aegisops_read_alerts') || '[]'));
-      return !readSet.has(a.id);
+      return alerts.filter((a) => !readSet.has(a.id)).length;
     } catch {
-      return true;
+      return alerts.length;
     }
-  }).length;
+  }, [alerts]);
 
   const [globalToast, setGlobalToast] = useState<string | null>(null);
 
@@ -293,13 +359,23 @@ export const App: React.FC = () => {
     }
   };
 
-  const criticalCount = incidents.filter(
-    (i) => i.severityLabel === 'CRITICAL' && i.status !== 'RESOLVED' && i.status !== 'CLOSED'
-  ).length;
+  const activeIncidents = useMemo(
+    () => incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'CANCELLED' && i.status !== 'CLOSED'),
+    [incidents]
+  );
 
-  const totalActiveCount = incidents.filter(
-    (i) => i.status !== 'RESOLVED' && i.status !== 'CLOSED'
-  ).length;
+  const criticalCount = useMemo(
+    () =>
+      incidents.filter(
+        (i) => i.severityLabel === 'CRITICAL' && i.status !== 'RESOLVED' && i.status !== 'CLOSED'
+      ).length,
+    [incidents]
+  );
+
+  const totalActiveCount = useMemo(
+    () => incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'CLOSED').length,
+    [incidents]
+  );
 
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
@@ -335,6 +411,31 @@ export const App: React.FC = () => {
 
   const isStaffUser =
     activeRole === 'ADMIN' || activeRole === 'DISPATCHER' || activeRole === 'FIELD_RESPONDER';
+
+  const [adminProfileTrigger, setAdminProfileTrigger] = useState(0);
+
+  const handleSignOut = useCallback(() => {
+    localStorage.removeItem('aegisops_token');
+    localStorage.removeItem('aegisops_user');
+    setIncidents([]);
+    setSelectedIncident(null);
+    setIsAuthenticated(false);
+    setGuestSkippedLogin(false);
+    setOperationalMode('LIVE');
+    setActiveRole('CITIZEN');
+    setCurrentUser({ username: 'guest_citizen', fullName: 'Guest Citizen', role: 'CITIZEN', zoneId: 'zone-ndma-in' });
+    setActiveView('dashboard');
+    emergencyStompClient.disconnect();
+  }, []);
+
+  const handleOpenProfile = useCallback(() => {
+    if (activeRole === 'ADMIN') {
+      setActiveView('admin');
+      setAdminProfileTrigger((n) => n + 1);
+    } else {
+      setActiveView('profile');
+    }
+  }, [activeRole]);
 
   if (!isAuthenticated && !guestSkippedLogin) {
     return (
@@ -372,7 +473,7 @@ export const App: React.FC = () => {
 
   if (!isAuthenticated && guestSkippedLogin) {
     return (
-      <>
+      <Suspense fallback={<ViewLoadingFallback />}>
         <MinimalGuestDashboard
           onOpenReportModal={() => setShowReportModal(true)}
           onGoToLogin={() => {
@@ -397,7 +498,7 @@ export const App: React.FC = () => {
         )}
 
         {showTrackModal && <TrackReportModal onClose={() => setShowTrackModal(false)} />}
-      </>
+      </Suspense>
     );
   }
 
@@ -433,6 +534,8 @@ export const App: React.FC = () => {
         onOpenBroadcastModal={() => setShowBroadcastModal(true)}
         onOpenMetricsModal={() => setShowMetricsModal(true)}
         onOpenAuthModal={() => setShowAuthModal(true)}
+        onOpenProfile={handleOpenProfile}
+        onSignOut={handleSignOut}
         onOpenFeedsModal={() => setShowFeedsModal(true)}
         isSyncingFeeds={isSyncingFeeds}
         onSyncExternalFeeds={handleSyncExternalFeeds}
@@ -532,75 +635,78 @@ export const App: React.FC = () => {
 
         {/* Main Workspace */}
         <main className="main-workspace">
-          {activeView === 'dashboard' && (
-            <div className="dashboard-shell">
-              {/* Compact / Tablet / Mobile View Switcher */}
-              <div className="dashboard-view-switcher">
-                <div className="segmented-control" style={{ width: '100%' }}>
-                  <button
-                    onClick={() => setMobileDashboardTab('map')}
-                    className={`segmented-btn ${mobileDashboardTab === 'map' ? 'active' : ''}`}
-                    style={{ flex: 1 }}
-                  >
-                    <Map size={13} />
-                    <span>Map</span>
-                  </button>
-                  <button
-                    onClick={() => setMobileDashboardTab('queue')}
-                    className={`segmented-btn ${mobileDashboardTab === 'queue' ? 'active' : ''}`}
-                    style={{ flex: 1 }}
-                  >
-                    <List size={13} />
-                    <span>
-                      {activeRole === 'ADMIN'
-                        ? `Queue (${incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'CANCELLED' && i.status !== 'CLOSED').length})`
-                        : `Alerts (${alerts.length})`}
-                    </span>
-                  </button>
-                  <button
-                    onClick={() => setMobileDashboardTab('split')}
-                    className={`segmented-btn ${mobileDashboardTab === 'split' ? 'active' : ''}`}
-                    style={{ flex: 1 }}
-                  >
-                    <Columns2 size={13} />
-                    <span>Split</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className={`dashboard-grid mobile-tab-${mobileDashboardTab}`}>
-                {/* Left: GIS Map */}
-                <div className="mobile-map-container">
-                  <LiveMap
-                    incidents={
-                      activeRole === 'ADMIN'
-                        ? incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'CANCELLED' && i.status !== 'CLOSED')
-                        : []
-                    }
-                    resources={resources}
-                    hospitals={hospitals}
-                    predictions={predictions}
-                    zones={zones}
-                    selectedIncident={activeRole === 'ADMIN' ? selectedIncident : null}
-                    onSelectIncident={activeRole === 'ADMIN' ? handleSelectIncidentMobile : () => {}}
-                    activeZone={activeZone}
-                    theme={theme}
-                  />
+          <div
+            key={activeView}
+            className="view-transition-enter"
+            style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
+          >
+            {activeView === 'dashboard' && (
+              <div className="dashboard-shell">
+                {/* Compact / Tablet / Mobile View Switcher */}
+                <div className="dashboard-view-switcher">
+                  <div className="segmented-control" style={{ width: '100%' }}>
+                    <button
+                      onClick={() => setMobileDashboardTab('map')}
+                      className={`segmented-btn ${mobileDashboardTab === 'map' ? 'active' : ''}`}
+                      style={{ flex: 1 }}
+                    >
+                      <Map size={13} />
+                      <span>Map</span>
+                    </button>
+                    <button
+                      onClick={() => setMobileDashboardTab('queue')}
+                      className={`segmented-btn ${mobileDashboardTab === 'queue' ? 'active' : ''}`}
+                      style={{ flex: 1 }}
+                    >
+                      <List size={13} />
+                      <span>
+                        {activeRole === 'ADMIN'
+                          ? `Queue (${activeIncidents.length})`
+                          : `Alerts (${alerts.length})`}
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => setMobileDashboardTab('split')}
+                      className={`segmented-btn ${mobileDashboardTab === 'split' ? 'active' : ''}`}
+                      style={{ flex: 1 }}
+                    >
+                      <Columns2 size={13} />
+                      <span>Split</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Right: Admin Incident Queue OR Citizen Quick Help & Live Advisories (No Citizen access to reports) */}
-                <div className="mobile-queue-container">
-                  {activeRole === 'ADMIN' ? (
-                    <IncidentQueue
-                      incidents={incidents.filter((i) => i.status !== 'RESOLVED' && i.status !== 'CANCELLED' && i.status !== 'CLOSED')}
-                      selectedIncident={selectedIncident}
-                      onSelectIncident={handleSelectIncidentMobile}
-                      onOpenDispatch={(inc) => setSelectedIncident(inc)}
-                      canDispatch={isStaffUser}
-                      onRefresh={handleManualRefresh}
-                      isRefreshing={isRefreshing}
-                    />
-                  ) : (
+                <div className={`dashboard-grid mobile-tab-${mobileDashboardTab}`}>
+                  {/* Left: GIS Map */}
+                  <div className="mobile-map-container">
+                    <Suspense fallback={<ViewLoadingFallback />}>
+                      <LiveMap
+                        incidents={activeRole === 'ADMIN' ? activeIncidents : []}
+                        resources={resources}
+                        hospitals={hospitals}
+                        predictions={predictions}
+                        zones={zones}
+                        selectedIncident={activeRole === 'ADMIN' ? selectedIncident : null}
+                        onSelectIncident={activeRole === 'ADMIN' ? handleSelectIncidentMobile : () => {}}
+                        activeZone={activeZone}
+                        theme={theme}
+                      />
+                    </Suspense>
+                  </div>
+
+                  {/* Right: Admin Incident Queue OR Citizen Quick Help & Live Advisories (No Citizen access to reports) */}
+                  <div className="mobile-queue-container">
+                    {activeRole === 'ADMIN' ? (
+                      <IncidentQueue
+                        incidents={activeIncidents}
+                        selectedIncident={selectedIncident}
+                        onSelectIncident={handleSelectIncidentMobile}
+                        onOpenDispatch={(inc) => setSelectedIncident(inc)}
+                        canDispatch={isStaffUser}
+                        onRefresh={handleManualRefresh}
+                        isRefreshing={isRefreshing}
+                      />
+                    ) : (
                     <div className="panel" style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                       <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-surface)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                         <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
@@ -687,115 +793,141 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {activeView === 'admin' && activeRole === 'ADMIN' && (
-            <AdminDashboard
-              incidents={incidents}
-              resources={resources}
-              onDataUpdated={loadAllData}
-              onSelectIncident={(inc) => setSelectedIncident(inc)}
-              onOpenBroadcast={() => setShowBroadcastModal(true)}
-            />
-          )}
+            <Suspense fallback={<ViewLoadingFallback />}>
+              {activeView === 'admin' && activeRole === 'ADMIN' && (
+                <AdminDashboard
+                  incidents={incidents}
+                  resources={resources}
+                  currentUser={currentUser}
+                  openProfileTrigger={adminProfileTrigger}
+                  onDataUpdated={loadAllData}
+                  onSelectIncident={(inc) => setSelectedIncident(inc)}
+                  onOpenBroadcast={() => setShowBroadcastModal(true)}
+                  onProfileUpdated={(updated) => {
+                    setCurrentUser(updated);
+                    if (updated?.zoneId) setActiveZone(updated.zoneId);
+                  }}
+                  onSignOut={handleSignOut}
+                />
+              )}
 
-          {activeView === 'responder' && isStaffUser && (
-            <ResponderView resources={resources} incidents={incidents} onStatusUpdated={loadAllData} />
-          )}
+              {activeView === 'profile' && isAuthenticated && (
+                <div style={{ maxWidth: 780, width: '100%', margin: '12px auto', padding: '0 4px' }}>
+                  <ProfilePanel
+                    user={currentUser}
+                    variant={activeRole === 'ADMIN' ? 'ADMIN' : 'USER'}
+                    onProfileUpdated={(updated) => {
+                      setCurrentUser(updated);
+                      if (updated?.zoneId) setActiveZone(updated.zoneId);
+                    }}
+                    onSignOut={handleSignOut}
+                  />
+                </div>
+              )}
 
-          {activeView === 'hospital' && (
-            <HospitalTriagePanel hospitals={hospitals} onCapacityUpdated={loadAllData} />
-          )}
+              {activeView === 'responder' && isStaffUser && (
+                <ResponderView resources={resources} incidents={incidents} onStatusUpdated={loadAllData} />
+              )}
 
-          {activeView === 'command' && isStaffUser && <StateNationalRollup />}
+              {activeView === 'hospital' && (
+                <HospitalTriagePanel hospitals={hospitals} onCapacityUpdated={loadAllData} />
+              )}
+
+              {activeView === 'command' && isStaffUser && <StateNationalRollup />}
+            </Suspense>
+          </div>
         </main>
 
         {/* Modals & Drawers */}
-        {selectedIncident && activeRole === 'ADMIN' && (
-          <IncidentDetailModal
-            incident={selectedIncident}
-            currentUser={currentUser}
-            onClose={() => setSelectedIncident(null)}
-            onIncidentUpdated={(updated) => {
-              setSelectedIncident(updated);
-              loadAllData();
-            }}
-          />
-        )}
+        <Suspense fallback={null}>
+          {selectedIncident && activeRole === 'ADMIN' && (
+            <IncidentDetailModal
+              incident={selectedIncident}
+              currentUser={currentUser}
+              onClose={() => setSelectedIncident(null)}
+              onIncidentUpdated={(updated) => {
+                setSelectedIncident(updated);
+                loadAllData();
+              }}
+            />
+          )}
 
-        {showReportModal && activeRole !== 'ADMIN' && (
-          <CitizenReportingModal
-            currentUser={currentUser}
-            onClose={() => setShowReportModal(false)}
-            onReportSubmitted={() => {
-              loadAllData();
-            }}
-          />
-        )}
+          {showReportModal && activeRole !== 'ADMIN' && (
+            <CitizenReportingModal
+              currentUser={currentUser}
+              onClose={() => setShowReportModal(false)}
+              onReportSubmitted={() => {
+                loadAllData();
+              }}
+            />
+          )}
 
-        {showTrackModal && <TrackReportModal onClose={() => setShowTrackModal(false)} />}
+          {showTrackModal && <TrackReportModal onClose={() => setShowTrackModal(false)} />}
 
-        {showSimulationModal && isStaffUser && (
-          <PredictionSimulationModal
-            onClose={() => setShowSimulationModal(false)}
-            onSimulationCompleted={loadAllData}
-          />
-        )}
+          {showSimulationModal && isStaffUser && (
+            <PredictionSimulationModal
+              onClose={() => setShowSimulationModal(false)}
+              onSimulationCompleted={loadAllData}
+            />
+          )}
 
-        {showBroadcastModal && isStaffUser && <BroadcastModal onClose={() => setShowBroadcastModal(false)} />}
+          {showBroadcastModal && isStaffUser && <BroadcastModal onClose={() => setShowBroadcastModal(false)} />}
 
-        {showAuditModal && isStaffUser && <AuditLogModal onClose={() => setShowAuditModal(false)} />}
+          {showAuditModal && isStaffUser && <AuditLogModal onClose={() => setShowAuditModal(false)} />}
 
-        {showMetricsModal && isStaffUser && <MetricsHealthModal onClose={() => setShowMetricsModal(false)} />}
+          {showMetricsModal && isStaffUser && <MetricsHealthModal onClose={() => setShowMetricsModal(false)} />}
 
-        {showFeedsModal && (
-          <LiveDisasterFeedsModal onClose={() => setShowFeedsModal(false)} activeZone={activeZone} />
-        )}
+          {showFeedsModal && (
+            <LiveDisasterFeedsModal onClose={() => setShowFeedsModal(false)} activeZone={activeZone} />
+          )}
 
-        {showAuthModal && (
-          <AuthModal
-            currentUser={currentUser}
-            onClose={() => setShowAuthModal(false)}
-            onLoginSuccess={(user, token) => {
-              setCurrentUser(user);
-              setActiveRole(user.role);
-              if (user.zoneId) setActiveZone(user.zoneId);
-              if (token) {
-                localStorage.setItem('aegisops_token', token);
-                localStorage.setItem('aegisops_user', JSON.stringify(user));
-                setIsAuthenticated(true);
-                emergencyStompClient.disconnect();
-                emergencyStompClient.connect(token, user.role === 'ADMIN');
-                if (user.role === 'ADMIN') {
-                  setActiveView('admin');
+          {showAuthModal && (
+            <AuthModal
+              currentUser={currentUser}
+              onClose={() => setShowAuthModal(false)}
+              onLoginSuccess={(user, token) => {
+                setCurrentUser(user);
+                setActiveRole(user.role);
+                if (user.zoneId) setActiveZone(user.zoneId);
+                if (token) {
+                  localStorage.setItem('aegisops_token', token);
+                  localStorage.setItem('aegisops_user', JSON.stringify(user));
+                  setIsAuthenticated(true);
+                  emergencyStompClient.disconnect();
+                  emergencyStompClient.connect(token, user.role === 'ADMIN');
+                  if (user.role === 'ADMIN') {
+                    setActiveView('admin');
+                  } else {
+                    setActiveView('dashboard');
+                  }
+                  loadAllData(user.role);
                 } else {
+                  localStorage.removeItem('aegisops_token');
+                  localStorage.removeItem('aegisops_user');
+                  setIncidents([]);
+                  setSelectedIncident(null);
+                  setIsAuthenticated(false);
+                  setGuestSkippedLogin(false);
+                  setOperationalMode('LIVE');
                   setActiveView('dashboard');
+                  emergencyStompClient.disconnect();
+                  loadAllData('CITIZEN');
                 }
-                loadAllData(user.role);
-              } else {
-                localStorage.removeItem('aegisops_token');
-                localStorage.removeItem('aegisops_user');
-                setIncidents([]);
-                setSelectedIncident(null);
-                setIsAuthenticated(false);
-                setGuestSkippedLogin(false);
-                setOperationalMode('LIVE');
-                setActiveView('dashboard');
-                emergencyStompClient.disconnect();
-                loadAllData('CITIZEN');
-              }
+              }}
+            />
+          )}
+
+          <AlertCenterDrawer
+            isOpen={showAlertCenter}
+            onClose={() => setShowAlertCenter(false)}
+            alerts={alerts}
+            onSelectAlert={(alert) => {
+              setShowAlertCenter(false);
+              const found = incidents.find((i) => i.id === alert.id || i.zoneId === alert.zoneId);
+              if (found) setSelectedIncident(found);
             }}
           />
-        )}
-
-        <AlertCenterDrawer
-          isOpen={showAlertCenter}
-          onClose={() => setShowAlertCenter(false)}
-          alerts={alerts}
-          onSelectAlert={(alert) => {
-            setShowAlertCenter(false);
-            const found = incidents.find((i) => i.id === alert.id || i.zoneId === alert.zoneId);
-            if (found) setSelectedIncident(found);
-          }}
-        />
+        </Suspense>
       </div>
     </div>
   );

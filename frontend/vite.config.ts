@@ -15,6 +15,18 @@ export default defineConfig({
   define: {
     global: 'window'
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          'map-vendor': ['leaflet'],
+          'stomp-vendor': ['@stomp/stompjs', 'sockjs-client'],
+          'icons-vendor': ['lucide-react']
+        }
+      }
+    }
+  },
   server: {
     port: 3000,
     https: useHttps ? {

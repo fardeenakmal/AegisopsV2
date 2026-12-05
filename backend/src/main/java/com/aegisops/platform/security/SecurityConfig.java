@@ -47,6 +47,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Authenticated profile endpoint must require auth before public /api/auth/**
+                        .requestMatchers("/api/auth/me", "/api/auth/profile").authenticated()
                         // Public authentication & healthcheck endpoints
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/actuator/**", "/health", "/health/**", "/metrics", "/metrics/**").permitAll()

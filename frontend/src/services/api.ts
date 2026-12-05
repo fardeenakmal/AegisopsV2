@@ -317,6 +317,139 @@ export async function loginUser(payload: { username: string; password?: string }
   return data;
 }
 
+export interface EmailVerificationResult {
+  valid: boolean;
+  email: string;
+  domain: string;
+  formatValid: boolean;
+  disposable: boolean;
+  mxValid: boolean;
+  provider: string;
+  didYouMean?: string;
+  message: string;
+}
+
+export async function verifyEmailAddress(email: string): Promise<EmailVerificationResult> {
+  const res = await fetch(`${API_BASE}/auth/verify-email?email=${encodeURIComponent(email.trim())}`);
+  if (!res.ok) {
+    throw new Error('Unable to verify email domain right now.');
+  }
+  return res.json();
+}
+
+export interface PhoneVerificationResult {
+  valid: boolean;
+  normalizedE164: string;
+  regionCode: string;
+  lineType: string;
+  formattedInternational: string;
+  message: string;
+}
+
+export interface OtpDispatchResult {
+  sent: boolean;
+  email: string;
+  maskedEmail: string;
+  deliveryMode: 'SMTP' | 'BREVO' | 'RESEND' | string;
+  expiresInSeconds: number;
+  notice: string;
+}
+
+export async function fetchOtpConfig(): Promise<{ enabled: boolean; provider: string }> {
+  const res = await fetch(`${API_BASE}/auth/otp-config`);
+  if (!res.ok) return { enabled: false, provider: 'NONE' };
+  return res.json();
+}
+
+export async function verifyPhoneNumber(phone: string, region = 'IN'): Promise<PhoneVerificationResult> {
+  const res = await fetch(
+    `${API_BASE}/auth/verify-phone?phone=${encodeURIComponent(phone.trim())}&region=${encodeURIComponent(region)}`
+  );
+  if (!res.ok) {
+    throw new Error('Unable to verify phone number right now.');
+  }
+  return res.json();
+}
+
+export async function sendEmailOtp(
+  email: string,
+  fullName?: string,
+  purpose: 'REGISTER' | 'LOGIN' = 'REGISTER'
+): Promise<OtpDispatchResult> {
+  const res = await fetch(`${API_BASE}/auth/send-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email.trim(), fullName: fullName?.trim(), purpose })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to send verification code');
+  }
+  return data;
+}
+
+export async function loginWithEmailOtp(email: string, otpCode: string) {
+  const res = await fetch(`${API_BASE}/auth/login-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email.trim(), otpCode: otpCode.trim() })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'OTP sign-in failed');
+  }
+  if (data.token) {
+    localStorage.setItem('aegisops_token', data.token);
+    localStorage.setItem('aegisops_user', JSON.stringify(data.user));
+  }
+  return data;
+}
+
+export async function updateUserProfile(payload: {
+  fullName: string;
+  phoneNumber?: string;
+  zoneId?: string;
+  organization?: string;
+}) {
+  const res = await fetch(`${API_BASE}/auth/profile`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to update profile');
+  }
+  if (data.user) {
+    localStorage.setItem('aegisops_user', JSON.stringify(data.user));
+  }
+  return data;
+}
+
+export async function fetchGoogleAuthConfig(): Promise<{ enabled: boolean; clientId: string }> {
+  const res = await fetch(`${API_BASE}/auth/google-config`);
+  if (!res.ok) return { enabled: false, clientId: '' };
+  return res.json();
+}
+
+export async function loginWithGoogle(credential: string, zoneId?: string) {
+  const res = await fetch(`${API_BASE}/auth/google`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ credential, zoneId })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Google authentication failed');
+  }
+  const data = await res.json();
+  if (data.token) {
+    localStorage.setItem('aegisops_token', data.token);
+    localStorage.setItem('aegisops_user', JSON.stringify(data.user));
+  }
+  return data;
+}
+
 export async function registerCitizen(payload: {
   fullName: string;
   username?: string;
@@ -325,6 +458,7 @@ export async function registerCitizen(payload: {
   phoneNumber?: string;
   zoneId?: string;
   role?: string;
+  otpCode?: string;
 }) {
   const res = await fetch(`${API_BASE}/auth/register`, {
     method: 'POST',

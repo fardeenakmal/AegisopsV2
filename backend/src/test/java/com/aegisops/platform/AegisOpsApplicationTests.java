@@ -21,7 +21,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.http.MediaType;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -208,6 +212,78 @@ class AegisOpsApplicationTests {
                 .andExpect(status().isOk());
 
         assertTrue(requestService.getRequestById(created.getId()).isEmpty());
+    }
+
+    @Test
+    void testAuthValidationAndGoogleEndpoints() throws Exception {
+        mockMvc.perform(get("/api/auth/google-config"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"credential\":\"invalid-token\"}"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"A\",\"email\":\"bad-email\",\"password\":\"weak\"}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/auth/verify-email").param("email", "priya.sharma@gmail.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true));
+
+        mockMvc.perform(get("/api/auth/verify-email").param("email", "throwaway@mailinator.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(false))
+                .andExpect(jsonPath("$.disposable").value(true));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Fake Mail\",\"email\":\"fake@mailinator.com\",\"phoneNumber\":\"+91 9876543210\",\"password\":\"SecurePass1\",\"zoneId\":\"zone-mh-mum\"}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/auth/verify-phone").param("phone", "+91 9876543210"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.normalizedE164").value("+919876543210"));
+
+        mockMvc.perform(get("/api/auth/verify-phone").param("phone", "12345"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(false));
+
+        // Without real SMTP / Brevo / Resend key, send-otp honestly reports unconfigured (503) instead of returning a mocked OTP
+        mockMvc.perform(get("/api/auth/otp-config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false));
+
+        mockMvc.perform(post("/api/auth/send-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"priya.test@gmail.com\",\"fullName\":\"Priya Sharma\",\"purpose\":\"REGISTER\"}"))
+                .andExpect(status().isServiceUnavailable());
+
+        // Register with real email domain + libphonenumber validation -> returns JWT, then test Profile update
+        String regResp = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Priya Sharma\",\"email\":\"priya.test@gmail.com\",\"phoneNumber\":\"+91 9876543210\",\"password\":\"SecurePass1\",\"zoneId\":\"zone-mh-mum\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.user.phoneNumber").value("+919876543210"))
+                .andReturn().getResponse().getContentAsString();
+        String userJwt = new com.fasterxml.jackson.databind.ObjectMapper().readTree(regResp).get("token").asText();
+
+        mockMvc.perform(put("/api/auth/profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Priya S. Sharma\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/auth/profile")
+                        .header("Authorization", "Bearer " + userJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Priya S. Sharma\",\"phoneNumber\":\"+91 9822233344\",\"zoneId\":\"zone-dl-ncr\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.fullName").value("Priya S. Sharma"))
+                .andExpect(jsonPath("$.user.phoneNumber").value("+919822233344"));
     }
 }
 

@@ -20,4 +20,10 @@ aegisops:
   jwt:
     secret: aegisops-super-secure-production-jwt-key-2026-spring-edition-minimum-32-chars
     expiration-ms: 3600000
+  otp:
+    brevo-api-key: ""
+    resend-api-key: ""
+    smtp-host: ""
+    smtp-username: ""
+    smtp-password: ""
 

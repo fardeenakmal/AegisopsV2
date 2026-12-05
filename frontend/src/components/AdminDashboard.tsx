@@ -18,9 +18,11 @@ import {
   Volume2,
   X,
   Crosshair,
-  Trash2
+  Trash2,
+  UserCheck
 } from 'lucide-react';
 import { Incident, MediaForensicReport, Resource } from '../types';
+import { ProfilePanel } from './ProfilePanel';
 import {
   fetchAdminOverview,
   fetchAdminRequests,
@@ -38,19 +40,33 @@ import { soundAlertService, SOUND_PROFILES, EmergencySoundProfile } from '../ser
 interface AdminDashboardProps {
   incidents: Incident[];
   resources: Resource[];
+  currentUser?: any;
+  openProfileTrigger?: number;
   onDataUpdated: () => void;
   onSelectIncident: (inc: Incident) => void;
   onOpenBroadcast: () => void;
+  onProfileUpdated?: (user: any) => void;
+  onSignOut?: () => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   incidents,
   resources,
+  currentUser,
+  openProfileTrigger,
   onDataUpdated,
   onSelectIncident,
-  onOpenBroadcast
+  onOpenBroadcast,
+  onProfileUpdated,
+  onSignOut
 }) => {
-  const [activeTab, setActiveTab] = useState<'queue' | 'forensics' | 'fleet' | 'users' | 'audit'>('queue');
+  const [activeTab, setActiveTab] = useState<'queue' | 'forensics' | 'fleet' | 'users' | 'audit' | 'profile'>('queue');
+
+  useEffect(() => {
+    if (openProfileTrigger && openProfileTrigger > 0) {
+      setActiveTab('profile');
+    }
+  }, [openProfileTrigger]);
   const [overview, setOverview] = useState<any>(null);
   const [adminRequests, setAdminRequests] = useState<Incident[]>(incidents);
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
@@ -494,7 +510,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           { id: 'forensics', label: 'AI Photo Forensics Lab', icon: <ScanSearch size={13} /> },
           { id: 'fleet', label: 'Fleet Control', icon: <Truck size={13} /> },
           { id: 'users', label: 'Users & RBAC', icon: <Users size={13} /> },
-          { id: 'audit', label: 'Audit Trail', icon: <FileText size={13} /> }
+          { id: 'audit', label: 'Audit Trail', icon: <FileText size={13} /> },
+          { id: 'profile', label: 'Admin Profile', icon: <UserCheck size={13} /> }
         ].map((tab) => (
           <button
             key={tab.id}
@@ -1146,6 +1163,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {/* TAB 6: Admin Profile */}
+      {activeTab === 'profile' && (
+        <div className="tab-panel-fade" style={{ maxWidth: 760 }}>
+          <ProfilePanel
+            user={currentUser}
+            variant="ADMIN"
+            onProfileUpdated={(updated) => onProfileUpdated?.(updated)}
+            onSignOut={onSignOut}
+          />
         </div>
       )}
     </div>

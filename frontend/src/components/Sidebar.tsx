@@ -22,7 +22,8 @@ import {
   Wifi,
   WifiOff,
   Rss,
-  Search
+  Search,
+  LogOut
 } from 'lucide-react';
 import { UserRole } from '../types';
 import { OfflineIndicator } from './OfflineIndicator';
@@ -43,7 +44,7 @@ interface SidebarProps {
   operationalMode: 'LIVE' | 'SIMULATION';
   setOperationalMode: (mode: 'LIVE' | 'SIMULATION') => void;
   activeView: string;
-  setActiveView: (view: 'admin' | 'dashboard' | 'responder' | 'hospital' | 'command') => void;
+  setActiveView: (view: 'admin' | 'dashboard' | 'responder' | 'hospital' | 'command' | 'profile') => void;
   onOpenAlertCenter: () => void;
   onOpenReportModal: () => void;
   onOpenTrackModal: () => void;
@@ -52,6 +53,8 @@ interface SidebarProps {
   onOpenBroadcastModal: () => void;
   onOpenMetricsModal: () => void;
   onOpenAuthModal: () => void;
+  onOpenProfile?: () => void;
+  onSignOut?: () => void;
   onOpenFeedsModal: () => void;
   isSyncingFeeds: boolean;
   onSyncExternalFeeds: () => void;
@@ -94,6 +97,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenBroadcastModal,
   onOpenMetricsModal,
   onOpenAuthModal,
+  onOpenProfile,
+  onSignOut,
   onOpenFeedsModal,
   isSyncingFeeds,
   onSyncExternalFeeds,
@@ -110,7 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return () => window.removeEventListener('resize', handle);
   }, []);
 
-  const handleNav = (view: 'admin' | 'dashboard' | 'responder' | 'hospital' | 'command') => {
+  const handleNav = (view: 'admin' | 'dashboard' | 'responder' | 'hospital' | 'command' | 'profile') => {
     setActiveView(view);
     setMobileOpen(false);
   };
@@ -123,8 +128,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isLive = operationalMode === 'LIVE';
   const isAdmin = activeRole === 'ADMIN';
   const isStaff = isAdmin || activeRole === 'DISPATCHER' || activeRole === 'FIELD_RESPONDER';
+  const isSignedIn = Boolean(currentUser && currentUser.username !== 'guest_citizen' && localStorage.getItem('aegisops_token'));
 
-  const navItems: ReadonlyArray<{ id: 'admin' | 'dashboard' | 'hospital' | 'responder' | 'command'; label: string; mobileLabel?: string; icon: React.ReactNode; badge: number | null }> = isAdmin
+  const navItems: ReadonlyArray<{ id: 'admin' | 'dashboard' | 'hospital' | 'responder' | 'command' | 'profile'; label: string; mobileLabel?: string; icon: React.ReactNode; badge: number | null }> = isAdmin
     ? [
         { id: 'admin', label: 'Admin Console', mobileLabel: 'Admin', icon: <ShieldCheck size={16} />, badge: null },
         { id: 'dashboard', label: 'War Room', mobileLabel: 'War Room', icon: <Activity size={16} />, badge: criticalCount > 0 ? criticalCount : null },
@@ -137,11 +143,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'dashboard', label: 'War Room', icon: <Activity size={16} />, badge: criticalCount > 0 ? criticalCount : null },
         { id: 'hospital', label: 'Hospitals', icon: <Building2 size={16} />, badge: null },
         { id: 'responder', label: 'Fleet Units', mobileLabel: 'Fleet', icon: <Radio size={16} />, badge: null },
-        { id: 'command', label: 'National HQ', mobileLabel: 'HQ', icon: <Globe size={16} />, badge: null }
+        { id: 'command', label: 'National HQ', mobileLabel: 'HQ', icon: <Globe size={16} />, badge: null },
+        ...(isSignedIn ? [{ id: 'profile' as const, label: 'User Profile', mobileLabel: 'Profile', icon: <UserCheck size={16} />, badge: null }] : [])
       ]
     : [
         { id: 'dashboard', label: 'War Room', icon: <Activity size={16} />, badge: criticalCount > 0 ? criticalCount : null },
-        { id: 'hospital', label: 'Hospitals', icon: <Building2 size={16} />, badge: null }
+        { id: 'hospital', label: 'Hospitals', icon: <Building2 size={16} />, badge: null },
+        ...(isSignedIn ? [{ id: 'profile' as const, label: 'User Profile', mobileLabel: 'Profile', icon: <UserCheck size={16} />, badge: null }] : [])
       ];
 
   const toolItems = isStaff
@@ -496,24 +504,66 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
 
           {!isCollapsed && (
-            <button
-              onClick={() => handleAction(onOpenAuthModal)}
-              className="sidebar-nav-btn"
-              style={{
-                padding: '6px 8px',
-                border: '1px solid var(--border-subtle)',
-                background: 'var(--bg-card)'
-              }}
-              title="Account & Sign In"
-            >
-              <UserCheck size={14} style={{ color: 'var(--text-secondary)' }} />
-              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11.5 }}>
-                {currentUser?.username === 'guest_citizen' ? 'Sign In / Account' : currentUser?.fullName}
-              </span>
-              <span className="font-mono" style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>
-                {currentUser?.role || 'CITIZEN'}
-              </span>
-            </button>
+            isSignedIn ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <button
+                  onClick={() => handleAction(() => onOpenProfile ? onOpenProfile() : handleNav('profile'))}
+                  className="sidebar-nav-btn"
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    padding: '6px 8px',
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-subtle)'
+                  }}
+                  title={isAdmin ? 'Open Admin Profile' : 'Open User Profile'}
+                >
+                  <UserCheck size={14} style={{ color: 'var(--text-secondary)' }} />
+                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11.5 }}>
+                    {currentUser?.fullName}
+                  </span>
+                  <span className="font-mono" style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>
+                    {currentUser?.role || 'USER'}
+                  </span>
+                </button>
+                {onSignOut && (
+                  <button
+                    onClick={() => handleAction(onSignOut)}
+                    className="btn-icon"
+                    title="Log Out"
+                    aria-label="Log Out"
+                    style={{
+                      width: 30,
+                      height: 30,
+                      border: '1px solid var(--border-subtle)',
+                      background: 'var(--bg-card)',
+                      color: 'var(--status-critical)'
+                    }}
+                  >
+                    <LogOut size={13} />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                onClick={() => handleAction(onOpenAuthModal)}
+                className="sidebar-nav-btn"
+                style={{
+                  padding: '6px 8px',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-card)'
+                }}
+                title="Sign In"
+              >
+                <UserCheck size={14} style={{ color: 'var(--text-secondary)' }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11.5 }}>
+                  Sign In
+                </span>
+                <span className="font-mono" style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>
+                  GUEST
+                </span>
+              </button>
+            )
           )}
 
           {/* Compact Utility Row */}
@@ -570,14 +620,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <OfflineIndicator compact={true} />
 
             {isCollapsed && (
-              <button
-                onClick={() => handleAction(onOpenAuthModal)}
-                title="Account"
-                aria-label="User Account"
-                className="btn-icon"
-              >
-                <UserCheck size={15} />
-              </button>
+              isSignedIn && onSignOut ? (
+                <button
+                  onClick={() => handleAction(onSignOut)}
+                  title="Log Out"
+                  aria-label="Log Out"
+                  className="btn-icon"
+                  style={{ color: 'var(--status-critical)' }}
+                >
+                  <LogOut size={15} />
+                </button>
+              ) : (
+                <button
+                  onClick={() => handleAction(onOpenAuthModal)}
+                  title="Sign In"
+                  aria-label="Sign In"
+                  className="btn-icon"
+                >
+                  <UserCheck size={15} />
+                </button>
+              )
             )}
           </div>
         </div>
